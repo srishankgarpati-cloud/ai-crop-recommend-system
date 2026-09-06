@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI-powered crop recommendation system that suggests the best crop based on soil nutrients, weather, and environmental conditions.">
+    <title>AI Crop Recommendation System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- ═══════════════════ NAVIGATION ═══════════════════ -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-brand">
+            <span class="nav-logo" aria-hidden="true"><span>🌱</span></span>
+            <span class="nav-brand-copy">
+                <span class="nav-title">CropAI</span>
+                <small>Smart farming</small>
+            </span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="nav-link active" data-page="home" id="nav-home">Home</a>
+            <a href="#" class="nav-link" data-page="recommend" id="nav-recommend">Recommend</a>
+            <a href="#" class="nav-link" data-page="crops" id="nav-crops">Crop Info</a>
+            <a href="#" class="nav-link" data-page="history" id="nav-history">History</a>
+            <a href="#" class="nav-link" data-page="model" id="nav-model">Model</a>
+        </div>
+        <div class="nav-user-area" id="nav-user-area">
+            <button class="btn btn-sm btn-outline btn-auth" id="btn-open-auth">
+                <span>🔑 Login / Register</span>
+            </button>
+            <div class="user-badge" id="user-badge" style="display: none;">
+                <span class="user-avatar" id="user-avatar">👤</span>
+                <span class="user-name" id="user-name-display">User</span>
+                <button class="btn-logout" id="btn-logout" title="Log out">Logout</button>
+            </div>
+        </div>
+        <button class="nav-hamburger" id="nav-hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+        </button>
+    </nav>
+
+    <!-- ═══════════════════ HOME PAGE ═══════════════════ -->
+    <section class="page active" id="page-home">
+        <div class="hero">
+            <div class="hero-particles" id="hero-particles"></div>
+            <div class="hero-content">
+                <div class="hero-badge">🌱 AI-Powered Agriculture</div>
+                <h1 class="hero-title">Grow smarter.<br><span class="gradient-text">Harvest better.</span></h1>
+                <p class="hero-subtitle">
+                    Make confident crop decisions with live weather, soil intelligence, and a trained machine-learning model built for your field.
+                </p>
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <span class="stat-number" id="stat-crops">22</span>
+                        <span class="stat-label">Crops</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number" id="stat-accuracy">—</span>
+                        <span class="stat-label">Accuracy</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">7</span>
+                        <span class="stat-label">Parameters</span>
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-lg" id="btn-start">
+                    <span>Start Recommendation</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+            <div class="hero-visual">
+                <div class="floating-card card-1">
+                    <span class="card-emoji">🌾</span>
+                    <span>Rice</span>
+                </div>
+                <div class="floating-card card-2">
+                    <span class="card-emoji">🌽</span>
+                    <span>Maize</span>
+                </div>
+                <div class="floating-card card-3">
+                    <span class="card-emoji">🍅</span>
+                    <span>Tomato</span>
+                </div>
+                <div class="floating-card card-4">
+                    <span class="card-emoji">☕</span>
+                    <span>Coffee</span>
+                </div>
+                <div class="floating-card card-5">
+                    <span class="card-emoji">🥔</span>
+                    <span>Potato</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="features-section">
+            <h2 class="section-title">How It Works</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">📝</div>
+                    <h3>Enter Parameters</h3>
+                    <p>Input your soil nutrients (N, P, K), pH level, temperature, humidity, and rainfall data.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🤖</div>
+                    <h3>AI Analysis</h3>
+                    <p>Our trained Random Forest model analyzes your data against 22 crop profiles in real-time.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🌱</div>
+                    <h3>Get Recommendation</h3>
+                    <p>Receive the best crop recommendation with confidence score and growing tips.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ RECOMMEND PAGE ═══════════════════ -->
+    <section class="page" id="page-recommend">
+        <div class="container">
+            <div class="page-header">
+                <h1 class="page-title">Crop <span class="gradient-text">Recommendation</span></h1>
+                <p class="page-desc">Enter your soil and weather parameters or upload a CSV file to get AI-powered crop suggestions.</p>
+            </div>
+
+            <div class="recommend-tabs" style="display:flex; justify-content:center; gap:1rem; margin-bottom:2rem;">
+                <button class="filter-btn active" id="tab-btn-single" data-mode="single">Single Field Input</button>
+                <button class="filter-btn" id="tab-btn-bulk" data-mode="bulk">📁 Bulk CSV Import</button>
+            </div>
+
+            <!-- Single Recommendation Layout -->
+            <div class="recommend-layout" id="single-recommend-area">
+                <!-- Input Form -->
+                <div class="form-card glass-card">
+                    <div class="form-header">
+                        <h2>Field Parameters</h2>
+                        <button class="btn btn-sm btn-outline" id="btn-use-location" title="Auto-fill weather from your location">
+                            📍 Detect Location
+                        </button>
+                    </div>
+
+                    <div class="weather-status" id="weather-status" role="status" aria-live="polite">
+                        <span class="weather-status-icon" id="weather-status-icon">📍</span>
+                        <div>
+                            <strong id="weather-status-title">Location not connected</strong>
+                            <span id="weather-status-detail">Allow location access to update weather automatically.</span>
+                        </div>
+                        <span class="weather-live-dot" id="weather-live-dot" aria-label="Weather is not live"></span>
+                    </div>
+
+                    <form id="predict-form">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="input-n">Nitrogen (N)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-n" name="N" min="0" max="300" step="0.1" placeholder="e.g. 90" required>
+                                    <span class="input-unit">kg/ha</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-p">Phosphorus (P)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-p" name="P" min="0" max="300" step="0.1" placeholder="e.g. 42" required>
+                                    <span class="input-unit">kg/ha</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-k">Potassium (K)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-k" name="K" min="0" max="300" step="0.1" placeholder="e.g. 43" required>
+                                    <span class="input-unit">kg/ha</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-ph">Soil pH</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-ph" name="ph" min="0" max="14" step="0.01" placeholder="e.g. 6.5" required>
+                                    <span class="input-unit">pH</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-temp">Temperature</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-temp" name="temperature" min="-10" max="60" step="0.1" placeholder="e.g. 25" required>
+                                    <span class="input-unit">&deg;C</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-humidity">Humidity</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-humidity" name="humidity" min="0" max="100" step="0.1" placeholder="e.g. 80" required>
+                                    <span class="input-unit">%</span>
+                                </div>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="input-rainfall">Rainfall</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-rainfall" name="rainfall" min="0" max="500" step="0.1" placeholder="e.g. 200" required>
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="input-location">Location <span class="optional">(optional)</span></label>
+                                <div class="input-wrapper">
+                                    <input type="text" id="input-location" name="location" placeholder="e.g. Maharashtra, India">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="reset" class="btn btn-outline" id="btn-reset">Clear</button>
+                            <button type="submit" class="btn btn-primary btn-lg" id="btn-predict">
+                                <span class="btn-text">Recommend Crop</span>
+                                <div class="btn-loader" style="display:none;">
+                                    <div class="spinner"></div>
+                                </div>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Result Card -->
+                <div class="result-area" id="result-area">
+                    <div class="result-placeholder" id="result-placeholder">
+                        <div class="placeholder-icon">🌿</div>
+                        <p>Enter your field parameters and click <strong>"Recommend Crop"</strong> to get a prediction.</p>
+                    </div>
+
+                    <div class="result-card glass-card" id="result-card" style="display:none;">
+                        <div class="result-header">
+                            <span class="result-badge">AI Recommendation</span>
+                        </div>
+                        <div class="result-crop">
+                            <span class="result-emoji" id="result-emoji">🌾</span>
+                            <h2 class="result-crop-name" id="result-crop-name">Rice</h2>
+                        </div>
+                        <div class="confidence-bar-container">
+                            <div class="confidence-label">
+                                <span>Confidence</span>
+                                <span class="confidence-value" id="result-confidence">94%</span>
+                            </div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" id="confidence-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="result-explanation" id="result-explanation">
+                            <!-- Filled by JS -->
+                        </div>
+                        <div class="result-probabilities" id="result-probabilities">
+                            <h4>Top Predictions</h4>
+                            <div class="prob-list" id="prob-list">
+                                <!-- Filled by JS -->
+                            </div>
+                        </div>
+                        <div class="result-details" id="result-details">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Error Card -->
+                    <div class="error-card glass-card" id="error-card" style="display:none;">
+                        <div class="error-icon">⚠️</div>
+                        <p class="error-message" id="error-message"></p>
+                        <button class="btn btn-outline" id="btn-retry">Try Again</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bulk CSV Import Layout -->
+            <div class="bulk-card glass-card" id="bulk-recommend-area" style="display:none; padding: 2rem;">
+                <div class="form-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <h2>Bulk Crop Recommendation via CSV</h2>
+                    <a href="data:text/csv;charset=utf-8,N,P,K,temperature,humidity,ph,rainfall%0A90,42,43,26.5,72,6.5,120%0A50,60,50,20,80,6.0,200%0A35,17,27,32,82,5.2,288" download="crop_sample.csv" class="btn btn-sm btn-outline">
+                        📥 Download Sample CSV
+                    </a>
+                </div>
+                <p class="bulk-desc" style="color:var(--text-muted); margin-bottom:1.5rem;">
+                    Upload a CSV file containing column headers: <code>N, P, K, temperature, humidity, ph, rainfall</code> to get batch AI predictions.
+                </p>
+                
+                <div class="csv-upload-dropzone" id="csv-dropzone">
+                    <div class="dropzone-icon">📁</div>
+                    <div class="dropzone-text">Drag & drop your CSV file here, or <span class="browse-link" id="browse-csv-link" style="color:var(--accent); text-decoration:underline; cursor:pointer;">browse file</span></div>
+                    <input type="file" id="csv-file-input" accept=".csv" style="display:none;">
+                    <div class="selected-file-info" id="selected-file-info" style="display:none; margin-top:1rem; gap:1rem; align-items:center; justify-content:center;">
+                        <span class="file-name" id="file-name-display" style="font-weight:600; color:var(--text-primary);">filename.csv</span>
+                        <button type="button" class="btn btn-sm btn-outline" id="btn-remove-file">Remove</button>
+                    </div>
+                </div>
+
+                <div class="bulk-actions" style="margin-top:1.5rem; text-align:center;">
+                    <button class="btn btn-primary btn-lg" id="btn-process-csv" disabled>
+                        <span class="btn-text">Process CSV & Predict</span>
+                        <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
+                    </button>
+                </div>
+
+                <!-- Bulk Results Area -->
+                <div class="bulk-results-area" id="bulk-results-area" style="display:none; margin-top: 2rem;">
+                    <div class="bulk-results-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                        <h3>Bulk Recommendations (<span id="bulk-count">0</span> items)</h3>
+                        <button class="btn btn-sm btn-outline" id="btn-download-results-csv">
+                            📥 Export Results CSV
+                        </button>
+                    </div>
+                    <div class="history-table-wrapper glass-card">
+                        <table class="history-table" id="bulk-results-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>N</th>
+                                    <th>P</th>
+                                    <th>K</th>
+                                    <th>Temp</th>
+                                    <th>Humidity</th>
+                                    <th>pH</th>
+                                    <th>Rainfall</th>
+                                    <th>Crop</th>
+                                    <th>Confidence</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bulk-results-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ CROP INFO PAGE ═══════════════════ -->
+    <section class="page" id="page-crops">
+        <div class="container">
+            <div class="page-header">
+                <h1 class="page-title">Crop <span class="gradient-text">Information</span></h1>
+                <p class="page-desc">Explore detailed growing requirements for each crop in our database.</p>
+            </div>
+
+            <div class="crops-filter" id="crops-filter">
+                <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="cereal">Cereals</button>
+                <button class="filter-btn" data-filter="fruit">Fruits</button>
+                <button class="filter-btn" data-filter="vegetable">Vegetables</button>
+                <button class="filter-btn" data-filter="cash">Cash Crops</button>
+                <button class="filter-btn" data-filter="pulse">Pulses</button>
+            </div>
+
+            <div class="crops-grid" id="crops-grid">
+                <!-- Generated by JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ HISTORY PAGE ═══════════════════ -->
+    <section class="page" id="page-history">
+        <div class="container">
+            <div class="page-header">
+                <h1 class="page-title">Prediction <span class="gradient-text">History</span></h1>
+                <p class="page-desc">View your past crop recommendations and input parameters.</p>
+            </div>
+
+            <div class="history-controls">
+                <button class="btn btn-outline btn-sm" id="btn-clear-history">Clear History</button>
+            </div>
+
+            <div class="history-table-wrapper glass-card" id="history-wrapper">
+                <div class="history-empty" id="history-empty">
+                    <div class="empty-icon">📋</div>
+                    <p>No predictions yet. Go to <strong>Recommend</strong> to make your first prediction!</p>
+                </div>
+                <table class="history-table" id="history-table" style="display:none;">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N</th>
+                            <th>P</th>
+                            <th>K</th>
+                            <th>Temp</th>
+                            <th>Humidity</th>
+                            <th>pH</th>
+                            <th>Rainfall</th>
+                            <th>Crop</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ MODEL INFO PAGE ═══════════════════ -->
+    <section class="page" id="page-model">
+        <div class="container">
+            <div class="page-header">
+                <h1 class="page-title">Model <span class="gradient-text">Information</span></h1>
+                <p class="page-desc">Technical details about the trained machine learning model.</p>
+            </div>
+
+            <div class="model-grid">
+                <div class="model-card glass-card">
+                    <h3>Model Overview</h3>
+                    <div class="model-stats" id="model-stats">
+                        <div class="model-stat">
+                            <span class="model-stat-label">Algorithm</span>
+                            <span class="model-stat-value">Random Forest</span>
+                        </div>
+                        <div class="model-stat">
+                            <span class="model-stat-label">Accuracy</span>
+                            <span class="model-stat-value" id="model-accuracy">—</span>
+                        </div>
+                        <div class="model-stat">
+                            <span class="model-stat-label">Estimators</span>
+                            <span class="model-stat-value" id="model-estimators">—</span>
+                        </div>
+                        <div class="model-stat">
+                            <span class="model-stat-label">Classes</span>
+                            <span class="model-stat-value" id="model-classes">—</span>
+                        </div>
+                        <div class="model-stat">
+                            <span class="model-stat-label">Test Split</span>
+                            <span class="model-stat-value" id="model-split">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="model-card glass-card">
+                    <h3>Feature Importance</h3>
+                    <div class="importance-chart" id="importance-chart">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+
+                <div class="model-card glass-card full-width">
+                    <h3>Supported Crops</h3>
+                    <div class="supported-crops" id="supported-crops">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ LOGIN PAGE ═══════════════════ -->
+    <section class="page" id="page-login">
+        <div class="container auth-page-shell">
+            <div class="modal-card glass-card" style="width: 100%; max-width: 400px; position: relative;">
+
+            <div class="auth-brand-header">
+                <span class="auth-brand-logo" aria-hidden="true">🌱</span>
+                <div>
+                    <strong>CropAI</strong>
+                    <span>Smart farming decisions</span>
+                </div>
+            </div>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tab-login" data-tab="login">Login</button>
+                <button class="auth-tab" id="tab-register" data-tab="register">Create Account</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" class="auth-form active">
+                <div class="auth-header">
+                    <h2>Welcome Back</h2>
+                    <p>Enter your credentials to log in to your account</p>
+                </div>
+                <div class="form-group">
+                    <label for="login-name">Name / Username</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="login-name" name="name" placeholder="e.g. John Farmer" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="login-password" name="password" placeholder="Enter your password" required>
+                    </div>
+                </div>
+                <div class="auth-error" id="login-error" style="display: none;"></div>
+                <button type="submit" class="btn btn-primary full-width" id="btn-login-submit">
+                    <span class="btn-text">Log In</span>
+                    <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
+                </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" class="auth-form">
+                <div class="auth-header">
+                    <h2>Create Account</h2>
+                    <p>Register with your name and password to get started</p>
+                </div>
+                <div class="form-group">
+                    <label for="reg-name">Your Name</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="reg-name" name="name" placeholder="e.g. John Farmer" minlength="2" maxlength="50" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="reg-password" name="password" placeholder="Choose a password (min 4 chars)" minlength="4" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="reg-confirm-password">Confirm Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="reg-confirm-password" placeholder="Re-enter password" required>
+                    </div>
+                </div>
+                <div class="auth-error" id="reg-error" style="display: none;"></div>
+                <button type="submit" class="btn btn-primary full-width" id="btn-register-submit">
+                    <span class="btn-text">Create Account</span>
+                    <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
+                </button>
+            </form>
+        </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ TOAST NOTIFICATION ═══════════════════ -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

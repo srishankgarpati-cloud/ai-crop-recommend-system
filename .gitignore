@@ -1,0 +1,34 @@
+# AI Crop Recommendation System
+
+## Byte-compiled / cached
+__pycache__/
+*.py[cod]
+*$py.class
+
+## Model artifacts (can be regenerated)
+model/crop_model.pkl
+model/label_encoder.pkl
+model/model_metadata.json
+
+## Environment
+.env
+.venv/
+env/
+venv/
+
+## IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Backend data
+backend/history.json
+backend/users.json
+
+## Logs
+*.log
