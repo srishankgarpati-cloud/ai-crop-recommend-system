@@ -5,10 +5,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-## Model artifacts (can be regenerated)
+## Model artifacts & large datasets
 model/crop_model.pkl
 model/label_encoder.pkl
 model/model_metadata.json
+model/*.csv
 
 ## Environment
 .env
@@ -25,6 +26,13 @@ venv/
 ## OS
 .DS_Store
 Thumbs.db
+
+## Android
+.gradle/
+**/build/
+**/.gradle/
+local.properties
+*.iml
 
 ## Backend data
 backend/history.json

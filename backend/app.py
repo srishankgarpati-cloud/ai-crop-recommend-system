@@ -7,15 +7,18 @@ Endpoints:
     POST /api/history       — save a prediction record
     GET  /api/model-info    — model metadata (accuracy, features, etc.)
     GET  /api/weather       — proxy weather fetch for a lat/lon
+    GET  /api/soil          — nearest record from the local soil dataset
 """
 
 import csv
 import hashlib
 import io
 import json
+import math
 import os
 import pickle
 import secrets
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,6 +35,8 @@ ENCODER_PATH = BASE_DIR / "model" / "label_encoder.pkl"
 METADATA_PATH = BASE_DIR / "model" / "model_metadata.json"
 HISTORY_PATH = BASE_DIR / "backend" / "history.json"
 USERS_PATH = BASE_DIR / "backend" / "users.json"
+SOIL_DATA_PATH = BASE_DIR / "data" / "soil_data.csv"
+MAX_SOIL_DISTANCE_KM = float(os.environ.get("MAX_SOIL_DISTANCE_KM", "50"))
 
 # ── Load model artefacts ─────────────────────────────────────────────
 if MODEL_PATH.exists() and ENCODER_PATH.exists():
@@ -50,6 +55,43 @@ if METADATA_PATH.exists():
         model_metadata = json.load(f)
 else:
     model_metadata = {}
+
+
+def _load_soil_records() -> list[dict]:
+    if not SOIL_DATA_PATH.exists():
+        return []
+
+    records = []
+    required = {"latitude", "longitude", "nitrogen", "phosphorus", "potassium", "ph"}
+    try:
+        with open(SOIL_DATA_PATH, "r", encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
+            if not reader.fieldnames or not required.issubset({field.strip().lower() for field in reader.fieldnames}):
+                return []
+            for row in reader:
+                try:
+                    normalized = {key.strip().lower(): value for key, value in row.items() if key}
+                    record = {
+                        "latitude": float(normalized["latitude"]),
+                        "longitude": float(normalized["longitude"]),
+                        "nitrogen": float(normalized["nitrogen"]),
+                        "phosphorus": float(normalized["phosphorus"]),
+                        "potassium": float(normalized["potassium"]),
+                        "ph": float(normalized["ph"]),
+                    }
+                    if not (-90 <= record["latitude"] <= 90 and -180 <= record["longitude"] <= 180):
+                        continue
+                    if record["nitrogen"] <= 0 or record["phosphorus"] <= 0 or record["potassium"] <= 0 or not 0 <= record["ph"] <= 14:
+                        continue
+                    records.append(record)
+                except (TypeError, ValueError, KeyError):
+                    continue
+    except (OSError, csv.Error):
+        return []
+    return records
+
+
+SOIL_RECORDS = _load_soil_records()
 
 # ── FastAPI app ──────────────────────────────────────────────────────
 app = FastAPI(title="AI Crop Recommendation API", version="1.0.0")
@@ -300,30 +342,24 @@ async def get_model_info():
 import httpx
 
 WEATHER_API_KEY = os.environ.get("OPENWEATHER_API_KEY", "")
+WEATHER_CACHE = {}
+WEATHER_CACHE_SECONDS = 60
+SOIL_CACHE = {}
+SOIL_CACHE_SECONDS = 24 * 60 * 60
 
 
 @app.get("/api/weather")
 async def get_weather(lat: float, lon: float):
+    cache_key = (round(lat, 3), round(lon, 3))
+    cached = WEATHER_CACHE.get(cache_key)
+    if cached and time.monotonic() - cached["time"] < WEATHER_CACHE_SECONDS:
+        return {**cached["data"], "cached": True}
+
     if not WEATHER_API_KEY:
         # Use the free Open-Meteo service when no OpenWeather key is configured.
         city = ""
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                reverse = await client.get(
-                    "https://nominatim.openstreetmap.org/reverse",
-                    params={"lat": lat, "lon": lon, "format": "jsonv2"},
-                    headers={"User-Agent": "CropAI/1.0"},
-                )
-                if reverse.is_success:
-                    address = reverse.json().get("address", {})
-                    city = (
-                        address.get("city")
-                        or address.get("town")
-                        or address.get("village")
-                        or address.get("county")
-                        or ""
-                    )
-
                 weather = await client.get(
                     "https://api.open-meteo.com/v1/forecast",
                     params={
@@ -344,7 +380,26 @@ async def get_weather(lat: float, lon: float):
                     81: "Rain showers", 82: "Heavy rain showers", 95: "Thunderstorm",
                     96: "Thunderstorm with hail", 99: "Thunderstorm with hail",
                 }
-                return {
+                # Address lookup is optional and must not block weather data.
+                try:
+                    reverse = await client.get(
+                        "https://nominatim.openstreetmap.org/reverse",
+                        params={"lat": lat, "lon": lon, "format": "jsonv2"},
+                        headers={"User-Agent": "SmartFarming/1.0"},
+                    )
+                    if reverse.is_success:
+                        address = reverse.json().get("address", {})
+                        city = (
+                            address.get("city")
+                            or address.get("town")
+                            or address.get("village")
+                            or address.get("county")
+                            or ""
+                        )
+                except httpx.HTTPError:
+                    pass
+
+                data = {
                     "temperature": current.get("temperature_2m", 0),
                     "humidity": current.get("relative_humidity_2m", 0),
                     "rainfall": current.get("precipitation", 0),
@@ -352,17 +407,12 @@ async def get_weather(lat: float, lon: float):
                     "city": city,
                     "is_day": bool(current.get("is_day", 1)),
                 }
+                WEATHER_CACHE[cache_key] = {"time": time.monotonic(), "data": data}
+                return data
         except (httpx.HTTPError, ValueError, KeyError):
             pass
 
-        return {
-            "temperature": 26.5,
-            "humidity": 72.0,
-            "rainfall": 120.0,
-            "description": "Weather service temporarily unavailable",
-            "city": city,
-            "is_day": 6 <= datetime.now().hour < 18,
-        }
+        raise HTTPException(status_code=502, detail="Weather service is temporarily unavailable.")
         
     url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&units=metric&appid={WEATHER_API_KEY}"
     async with httpx.AsyncClient() as client:
@@ -380,6 +430,81 @@ async def get_weather(lat: float, lon: float):
         "is_day": data.get("dt", 0) >= data.get("sys", {}).get("sunrise", 0)
         and data.get("dt", 0) < data.get("sys", {}).get("sunset", 0),
     }
+
+
+@app.get("/api/soil")
+async def get_soil(lat: float, lon: float):
+    cache_key = (round(lat, 3), round(lon, 3))
+    cached = SOIL_CACHE.get(cache_key)
+    if cached and time.monotonic() - cached["time"] < SOIL_CACHE_SECONDS:
+        return {**cached["data"], "cached": True}
+
+    if not SOIL_RECORDS:
+        return {
+            "found": False,
+            "distanceKm": None,
+            "message": "Real soil records must be added to data/soil_data.csv. Please enter soil values manually.",
+        }
+
+    def haversine_km(record: dict) -> float:
+        earth_radius_km = 6371.0088
+        lat1, lon1 = math.radians(lat), math.radians(lon)
+        lat2, lon2 = math.radians(record["latitude"]), math.radians(record["longitude"])
+        delta_lat = lat2 - lat1
+        delta_lon = lon2 - lon1
+        value = math.sin(delta_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
+        return 2 * earth_radius_km * math.asin(math.sqrt(value))
+
+    nearest = min(SOIL_RECORDS, key=haversine_km)
+    distance_km = haversine_km(nearest)
+    if distance_km > MAX_SOIL_DISTANCE_KM:
+        data = {
+            "found": False,
+            "distanceKm": round(distance_km, 2),
+            "latitude": nearest["latitude"],
+            "longitude": nearest["longitude"],
+            "message": "No soil-data record found within 50 km of your location.",
+        }
+        SOIL_CACHE[cache_key] = {"time": time.monotonic(), "data": data}
+        return data
+
+    data = {
+        "found": True,
+        "distanceKm": round(distance_km, 2),
+        "latitude": nearest["latitude"],
+        "longitude": nearest["longitude"],
+        "nitrogen": nearest["nitrogen"],
+        "phosphorus": nearest["phosphorus"],
+        "potassium": nearest["potassium"],
+        "ph": nearest["ph"],
+        "source": "Nearest local soil-data record",
+    }
+    SOIL_CACHE[cache_key] = {"time": time.monotonic(), "data": data}
+    return data
+
+
+@app.get("/api/weather/city")
+async def get_weather_by_city(city: str = Query(..., min_length=2)):
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.get(
+                "https://geocoding-api.open-meteo.com/v1/search",
+                params={"name": city.strip(), "count": 1, "language": "en", "format": "json"},
+            )
+            response.raise_for_status()
+            places = response.json().get("results", [])
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(status_code=502, detail="City lookup service is unavailable.")
+
+    if not places:
+        raise HTTPException(status_code=404, detail="City not found.")
+
+    place = places[0]
+    weather = await get_weather(place["latitude"], place["longitude"])
+    weather["city"] = ", ".join(filter(None, [place.get("name"), place.get("admin1"), place.get("country")] ))
+    weather["latitude"] = place["latitude"]
+    weather["longitude"] = place["longitude"]
+    return weather
 
 
 # ── Serve frontend (production) ─────────────────────────────────────

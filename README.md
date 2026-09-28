@@ -18,6 +18,7 @@ An AI-powered web application that recommends the best crop to grow based on soi
 - **Prediction History** — All predictions saved and viewable in a table
 - **Model Transparency** — View model accuracy, feature importance, and supported crops
 - **Location Weather** — (Optional) Auto-fill weather from your GPS location via OpenWeatherMap
+- **Automatic Soil Lookup** — Coordinate-based modeled nitrogen and pH from ISRIC SoilGrids; unavailable phosphorus and potassium remain manual
 - **Responsive Design** — Works on desktop and mobile
 
 ---
@@ -98,6 +99,8 @@ Open your browser and go to: **http://127.0.0.1:8000**
 | POST   | `/api/history`    | Save a prediction record             |
 | GET    | `/api/model-info` | Get model metadata & accuracy        |
 | GET    | `/api/weather`    | Proxy weather data (requires API key)|
+| GET    | `/api/soil`       | Modeled soil data for latitude/longitude |
+| GET    | `/api/weather/city` | Find weather from a city name |
 
 ### Example Prediction Request
 
@@ -124,6 +127,12 @@ curl -X POST http://127.0.0.1:8000/api/predict \
 ```
 
 ---
+
+## Automatic Location Data
+
+The recommendation form can request browser GPS permission. It uses the coordinates to retrieve current weather from Open-Meteo and modeled topsoil values from [ISRIC SoilGrids](https://www.isric.org/explore/soilgrids). SoilGrids does not provide the required phosphorus and potassium fields in this integration, so those fields remain editable and must be supplied manually, by CSV, or by a soil test. Modeled nitrogen and pH are labeled as estimated and are not laboratory measurements.
+
+The app also accepts a city name and geocodes it before fetching weather. Precise coordinates are kept in memory for the active page and are not persisted.
 
 ## Optional: Weather Auto-Fill
 

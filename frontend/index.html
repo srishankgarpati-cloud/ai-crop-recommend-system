@@ -139,7 +139,7 @@
                     <div class="form-header">
                         <h2>Field Parameters</h2>
                         <button class="btn btn-sm btn-outline" id="btn-use-location" title="Auto-fill weather from your location">
-                            📍 Detect Location
+                            📍 Detect My Location
                         </button>
                     </div>
 
@@ -151,62 +151,70 @@
                         </div>
                         <span class="weather-live-dot" id="weather-live-dot" aria-label="Weather is not live"></span>
                     </div>
+                    <div class="soil-status" id="soil-status" role="status" aria-live="polite">
+                        <span id="soil-status-title">Soil data ready</span>
+                        <span id="soil-status-detail">Detect location to find the nearest local soil-data record.</span>
+                    </div>
+                    <details class="soil-debug" id="soil-debug">
+                        <summary>Local soil lookup debug</summary>
+                        <div id="soil-debug-content">GPS: not detected</div>
+                    </details>
 
                     <form id="predict-form">
                         <div class="form-grid">
                             <div class="form-group">
                                 <label for="input-n">Nitrogen (N)</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-n" name="N" min="0" max="300" step="0.1" placeholder="e.g. 90" required>
+                                    <input type="number" id="input-n" name="N" min="0" max="300" step="0.1" placeholder="Enter value or detect location" required>
                                     <span class="input-unit">kg/ha</span>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="input-p">Phosphorus (P)</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-p" name="P" min="0" max="300" step="0.1" placeholder="e.g. 42" required>
+                                    <input type="number" id="input-p" name="P" min="0" max="300" step="0.1" placeholder="Enter value or detect location" required>
                                     <span class="input-unit">kg/ha</span>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="input-k">Potassium (K)</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-k" name="K" min="0" max="300" step="0.1" placeholder="e.g. 43" required>
+                                    <input type="number" id="input-k" name="K" min="0" max="300" step="0.1" placeholder="Enter value or detect location" required>
                                     <span class="input-unit">kg/ha</span>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="input-ph">Soil pH</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-ph" name="ph" min="0" max="14" step="0.01" placeholder="e.g. 6.5" required>
+                                    <input type="number" id="input-ph" name="ph" min="0" max="14" step="0.01" placeholder="Enter value or detect location" required>
                                     <span class="input-unit">pH</span>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="input-temp">Temperature</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-temp" name="temperature" min="-10" max="60" step="0.1" placeholder="e.g. 25" required>
+                                    <input type="number" id="input-temp" name="temperature" min="-10" max="60" step="0.1" placeholder="Detecting weather..." required>
                                     <span class="input-unit">&deg;C</span>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="input-humidity">Humidity</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-humidity" name="humidity" min="0" max="100" step="0.1" placeholder="e.g. 80" required>
+                                    <input type="number" id="input-humidity" name="humidity" min="0" max="100" step="0.1" placeholder="Detecting weather..." required>
                                     <span class="input-unit">%</span>
                                 </div>
                             </div>
                             <div class="form-group full-width">
                                 <label for="input-rainfall">Rainfall</label>
                                 <div class="input-wrapper">
-                                    <input type="number" id="input-rainfall" name="rainfall" min="0" max="500" step="0.1" placeholder="e.g. 200" required>
+                                    <input type="number" id="input-rainfall" name="rainfall" min="0" max="500" step="0.1" placeholder="Detecting rainfall..." required>
                                     <span class="input-unit">mm</span>
                                 </div>
                             </div>
                             <div class="form-group full-width">
                                 <label for="input-location">Location <span class="optional">(optional)</span></label>
                                 <div class="input-wrapper">
-                                    <input type="text" id="input-location" name="location" placeholder="e.g. Maharashtra, India">
+                                    <input type="text" id="input-location" name="location" placeholder="Detecting location...">
                                 </div>
                             </div>
                         </div>

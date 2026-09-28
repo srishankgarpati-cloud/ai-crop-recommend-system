@@ -243,12 +243,20 @@ function initPredictForm() {
             rainfall: parseFloat(formData.get("rainfall")),
         };
 
-        // Validate
+        const positiveFields = ["N", "P", "K"];
         for (const [key, val] of Object.entries(payload)) {
-            if (isNaN(val)) {
-                showToast(`Please enter a valid number for ${key}`, "error");
+            if (!Number.isFinite(val) || (positiveFields.includes(key) && val <= 0)) {
+                showToast(`${key} must be a valid positive number`, "error");
                 return;
             }
+        }
+        if (payload.ph < 0 || payload.ph > 14) {
+            showToast("Soil pH must be between 0 and 14", "error");
+            return;
+        }
+        if (payload.humidity < 0 || payload.humidity > 100 || payload.rainfall < 0) {
+            showToast("Check humidity and rainfall values", "error");
+            return;
         }
 
         // Show loading state
@@ -395,6 +403,79 @@ function setWeatherStatus(title, detail, icon = "📍", live = false) {
     }
 }
 
+function setSoilStatus(title, detail) {
+    const titleEl = $("#soil-status-title");
+    const detailEl = $("#soil-status-detail");
+    if (titleEl) titleEl.textContent = title;
+    if (detailEl) detailEl.textContent = detail;
+}
+
+function updateSoilDebug(latitude, longitude, record = null, distanceKm = null) {
+    const debug = $("#soil-debug-content");
+    if (!debug) return;
+    const gps = `GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+    if (!record) {
+        debug.innerHTML = `${gps}<br>Nearest soil record: none found within the configured distance.`;
+        return;
+    }
+    debug.innerHTML = `${gps}<br>Nearest soil record: ${record.latitude}, ${record.longitude}`
+        + `<br>Distance: ${distanceKm} km`
+        + `<br>Soil values: N = ${record.nitrogen}, P = ${record.phosphorus}, K = ${record.potassium}, pH = ${record.ph}`;
+}
+
+function setDetectionPlaceholders() {
+    const fields = {
+        "#input-n": "Finding nearest soil record...",
+        "#input-p": "Finding nearest soil record...",
+        "#input-k": "Finding nearest soil record...",
+        "#input-ph": "Finding nearest soil record...",
+        "#input-temp": "Detecting weather...",
+        "#input-humidity": "Detecting weather...",
+        "#input-rainfall": "Detecting rainfall...",
+        "#input-location": "Detecting location...",
+    };
+    Object.entries(fields).forEach(([selector, placeholder]) => {
+        const field = $(selector);
+        if (field && !field.value) field.placeholder = placeholder;
+    });
+}
+
+async function refreshSoil() {
+    if (!latestCoordinates) return;
+    const { latitude, longitude } = latestCoordinates;
+    updateSoilDebug(latitude, longitude);
+    setSoilStatus("Finding nearest soil data...", "Searching the local soil dataset.");
+    try {
+        const resp = await fetch(`${API_BASE}/api/soil?lat=${latitude}&lon=${longitude}`, { cache: "no-store" });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.detail || "Local soil dataset is unavailable");
+        if (!data.found) {
+            updateSoilDebug(latitude, longitude, data.latitude && data.longitude ? {
+                latitude: data.latitude,
+                longitude: data.longitude,
+            } : null, data.distanceKm);
+            setSoilStatus("No nearby soil record", data.message || "Please enter soil values manually.");
+            return;
+        }
+
+        updateSoilDebug(latitude, longitude, data, data.distanceKm);
+        $("#input-n").value = data.nitrogen;
+        $("#input-p").value = data.phosphorus;
+        $("#input-k").value = data.potassium;
+        $("#input-ph").value = data.ph;
+        $("label[for='input-n']").textContent = "Nitrogen (N)";
+        $("label[for='input-p']").textContent = "Phosphorus (P)";
+        $("label[for='input-k']").textContent = "Potassium (K)";
+        $("label[for='input-ph']").textContent = "Soil pH";
+        setSoilStatus(
+            "Local soil data loaded",
+            `${data.source} · ${data.distanceKm} km away. Values remain editable.`
+        );
+    } catch (error) {
+        setSoilStatus("Local soil dataset unavailable", "Please enter the soil values manually.");
+    }
+}
+
 function browserDayNight() {
     const hour = new Date().getHours();
     return hour >= 6 && hour < 18 ? { label: "Day", icon: "☀️" } : { label: "Night", icon: "🌙" };
@@ -417,14 +498,15 @@ async function refreshWeather(showMessage = false) {
         $("#input-temp").value = data.temperature ?? "";
         $("#input-humidity").value = data.humidity ?? "";
         $("#input-rainfall").value = data.rainfall ?? 0;
-        if (data.city) $("#input-location").value = data.city;
+        const locationLabel = data.city || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+        $("#input-location").value = locationLabel;
         setWeatherStatus(
-            `${data.city || "Your location"} · ${timeState.icon} ${timeState.label}`,
-            `${data.description || "Weather updated"} · Updated ${updated} · Live refresh every second`,
+            `${locationLabel} · ${timeState.icon} ${timeState.label}`,
+            `${data.description || "Weather updated"} · Updated ${updated} · GPS connected`,
             timeState.icon,
             true
         );
-        if (showMessage) showToast(`Weather loaded for ${data.city || "your location"}`, "success");
+        if (showMessage) showToast(`Location detected: ${locationLabel}`, "success");
     } catch (err) {
         setWeatherStatus("Weather update unavailable", "Location is connected. Retrying automatically.", "⚠️", false);
         if (showMessage) showToast(`Weather: ${err.message}`, "error");
@@ -439,25 +521,49 @@ function connectLocation(showMessage = false) {
     }
 
     btn.disabled = true;
-    btn.textContent = "📍 Locating...";
+    btn.textContent = "📍 Detecting...";
+    setDetectionPlaceholders();
+    setWeatherStatus("Detecting location...", "Requesting GPS permission and current weather.", "📍", false);
+    setSoilStatus("Finding nearest soil data...", "Waiting for GPS coordinates.");
     navigator.geolocation.getCurrentPosition((pos) => {
         latestCoordinates = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
         btn.disabled = false;
-        btn.textContent = "📍 Refresh Location";
+        btn.textContent = "📍 Detect My Location";
         refreshWeather(showMessage);
+        refreshSoil();
         if (locationRefreshTimer) clearInterval(locationRefreshTimer);
-        locationRefreshTimer = setInterval(() => refreshWeather(false), 1000);
+        // Keep the status live without hammering weather providers.
+        locationRefreshTimer = setInterval(() => refreshWeather(false), 60 * 1000);
     }, () => {
         btn.disabled = false;
-        btn.textContent = "📍 Detect Location";
+        btn.textContent = "📍 Detect My Location";
         setWeatherStatus("Location permission needed", "Allow location access to fill weather automatically.", "📍");
+        setSoilStatus("Soil data waiting", "Allow location access or enter soil values manually.");
         if (showMessage) showToast("Location access was not allowed", "error");
     }, { enableHighAccuracy: true, maximumAge: 5 * 60 * 1000, timeout: 10000 });
 }
 
 function initLocation() {
     const btn = $("#btn-use-location");
+    const locationInput = $("#input-location");
     btn.addEventListener("click", () => connectLocation(true));
+    if (locationInput) {
+        locationInput.addEventListener("change", async () => {
+            const city = locationInput.value.trim();
+            if (city.length < 2 || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(city)) return;
+            try {
+                const resp = await fetch(`${API_BASE}/api/weather/city?city=${encodeURIComponent(city)}`, { cache: "no-store" });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || "City not found");
+                latestCoordinates = { latitude: data.latitude, longitude: data.longitude };
+                await refreshWeather(true);
+                await refreshSoil();
+            } catch (error) {
+                setWeatherStatus("City not found", "Check the spelling and try again.", "⚠️", false);
+                showToast(error.message, "error");
+            }
+        });
+    }
     // Request location as soon as the app opens so the form stays current.
     connectLocation(false);
 }
