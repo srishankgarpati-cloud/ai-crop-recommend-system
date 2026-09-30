@@ -1,10 +1,66 @@
-/* ═══════════════════════════════════════════════════════════════
+/*
    AI Crop Recommendation System — Main Application JS
    ═══════════════════════════════════════════════════════════════ */
 
-const API_BASE = window.location.origin.includes("file://")
-    ? "http://127.0.0.1:8000"
-    : "";
+// Dynamic API URL resolver — works in browser, local dev, mobile browser, and Android WebView
+function getApiBase() {
+    if (window.__CROPAI_BACKEND && typeof window.__CROPAI_BACKEND === "string" && window.__CROPAI_BACKEND.trim() !== "") {
+        return window.__CROPAI_BACKEND.replace(/\/+$/, "");
+    }
+    try {
+        const saved = localStorage.getItem("cropai_backend_url");
+        if (saved && saved.trim() !== "") return saved.replace(/\/+$/, "");
+    } catch (e) {}
+
+    const proto = window.location.protocol;
+    const origin = window.location.origin || "";
+    if (
+        proto === "file:" ||
+        proto === "appassets:" ||
+        origin.includes("appassets://") ||
+        origin.includes("file://")
+    ) {
+        return "https://cropai-backend.onrender.com";
+    }
+    return "";
+}
+
+var API_BASE = getApiBase();
+try {
+    Object.defineProperty(window, "API_BASE", {
+        get: function() { return getApiBase(); },
+        set: function(val) { window.__CROPAI_BACKEND = val; },
+        configurable: true
+    });
+} catch (e) {}
+
+// ── Supabase Configuration ──────────────────────────────────
+const SUPABASE_URL = 'https://ssizrwjfuxzdnbxvlgvc.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_OpVna3Hw-YT5GxaGEgJb8Q_7aCwchEM';
+// supabaseClient is initialised in initSupabase(). Do NOT name it "supabase" —
+// that variable name clashes with the window.supabase global from supabase.js.
+let supabaseClient = null;
+function initSupabase() {
+    try {
+        if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            console.log('[CropAI] Supabase client initialized successfully.');
+        } else {
+            console.error('[CropAI] Supabase JS not loaded correctly. window.supabase:', typeof window.supabase);
+        }
+    } catch(e) {
+        console.error('[CropAI] Supabase init error:', e);
+    }
+}
+
+// ── Fetch timeout helper (30 s default for Render cold-starts) ────────
+function fetchWithTimeout(url, options, timeoutMs) {
+    timeoutMs = timeoutMs || 30000;
+    const controller = new AbortController();
+    const id = setTimeout(function() { controller.abort(); }, timeoutMs);
+    return fetch(url, Object.assign({}, options, { signal: controller.signal }))
+        .finally(function() { clearTimeout(id); });
+}
 
 // ── Crop Data (static info for the Crop Info page) ──────────
 const CROP_DATA = {
@@ -183,8 +239,8 @@ function initNavigation() {
         });
     });
 
-    hamburger.addEventListener("click", () => {
-        navLinksContainer.classList.toggle("open");
+    if (hamburger) hamburger.addEventListener("click", () => {
+        if (navLinksContainer) navLinksContainer.classList.toggle("open");
     });
 
     const brand = $("#nav-brand");
@@ -196,12 +252,14 @@ function initNavigation() {
     }
 
     // Start button on home page
-    $("#btn-start").addEventListener("click", () => navigateTo("recommend"));
+    const btnStart = $("#btn-start");
+    if (btnStart) btnStart.addEventListener("click", () => navigateTo("recommend"));
 
     // Retry button
-    $("#btn-retry").addEventListener("click", () => {
-        $("#error-card").style.display = "none";
-        $("#result-placeholder").style.display = "flex";
+    const btnRetry = $("#btn-retry");
+    if (btnRetry) btnRetry.addEventListener("click", () => {
+        const ec = $("#error-card"); const rp = $("#result-placeholder");
+        if (ec) ec.style.display = "none"; if (rp) rp.style.display = "flex";
     });
 
     window._navigateTo = navigateTo;
@@ -265,11 +323,12 @@ function initPredictForm() {
         btnPredict.disabled = true;
 
         try {
-            const response = await fetch(`${API_BASE}/api/predict`, {
+            showToast("Server is waking up, please wait...", "info");
+            const response = await fetchWithTimeout(`${getApiBase()}/api/predict`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
-            });
+            }, 30000);
 
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
@@ -288,7 +347,8 @@ function initPredictForm() {
             });
 
         } catch (error) {
-            displayError(error.message);
+            if (error.name === "AbortError") displayError("Request timed out. The server may still be waking up — please try again.");
+            else displayError(error.message);
         } finally {
             btnPredict.querySelector(".btn-text").style.display = "inline";
             btnPredict.querySelector(".btn-loader").style.display = "none";
@@ -446,7 +506,7 @@ async function refreshSoil() {
     updateSoilDebug(latitude, longitude);
     setSoilStatus("Finding nearest soil data...", "Searching the local soil dataset.");
     try {
-        const resp = await fetch(`${API_BASE}/api/soil?lat=${latitude}&lon=${longitude}`, { cache: "no-store" });
+        const resp = await fetchWithTimeout(`${getApiBase()}/api/soil?lat=${latitude}&lon=${longitude}`, { cache: "no-store" }, 30000);
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) throw new Error(data.detail || "Local soil dataset is unavailable");
         if (!data.found) {
@@ -485,7 +545,7 @@ async function refreshWeather(showMessage = false) {
     if (!latestCoordinates) return;
     const { latitude, longitude } = latestCoordinates;
     try {
-        const resp = await fetch(`${API_BASE}/api/weather?lat=${latitude}&lon=${longitude}`, { cache: "no-store" });
+        const resp = await fetchWithTimeout(`${getApiBase()}/api/weather?lat=${latitude}&lon=${longitude}`, { cache: "no-store" }, 30000);
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
             throw new Error(err.detail || "Weather API error");
@@ -552,7 +612,7 @@ function initLocation() {
             const city = locationInput.value.trim();
             if (city.length < 2 || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(city)) return;
             try {
-                const resp = await fetch(`${API_BASE}/api/weather/city?city=${encodeURIComponent(city)}`, { cache: "no-store" });
+                const resp = await fetchWithTimeout(`${getApiBase()}/api/weather/city?city=${encodeURIComponent(city)}`, { cache: "no-store" }, 30000);
                 const data = await resp.json();
                 if (!resp.ok) throw new Error(data.detail || "City not found");
                 latestCoordinates = { latitude: data.latitude, longitude: data.longitude };
@@ -572,15 +632,17 @@ function initLocation() {
 let currentUser = null;
 
 function initAuth() {
-    const savedUser = localStorage.getItem("cropAIUser");
-    if (savedUser) {
-        try {
-            currentUser = JSON.parse(savedUser);
-            updateUserUI();
-        } catch (e) {
-            localStorage.removeItem("cropAIUser");
+    try {
+        const savedUser = localStorage.getItem("cropAIUser");
+        if (savedUser) {
+            try {
+                currentUser = JSON.parse(savedUser);
+                updateUserUI();
+            } catch (e) {
+                try { localStorage.removeItem("cropAIUser"); } catch (_) {}
+            }
         }
-    }
+    } catch (e) { console.error("initAuth localStorage read:", e); }
 
     const btnOpenAuth = $("#btn-open-auth");
     const tabLogin = $("#tab-login");
@@ -596,124 +658,129 @@ function initAuth() {
         });
     }
 
-    tabLogin.addEventListener("click", () => {
+    if (tabLogin) tabLogin.addEventListener("click", () => {
         tabLogin.classList.add("active");
-        tabRegister.classList.remove("active");
-        loginForm.classList.add("active");
-        registerForm.classList.remove("active");
+        if (tabRegister) tabRegister.classList.remove("active");
+        if (loginForm) loginForm.classList.add("active");
+        if (registerForm) registerForm.classList.remove("active");
         resetAuthErrors();
     });
 
-    tabRegister.addEventListener("click", () => {
+    if (tabRegister) tabRegister.addEventListener("click", () => {
         tabRegister.classList.add("active");
-        tabLogin.classList.remove("active");
-        registerForm.classList.add("active");
-        loginForm.classList.remove("active");
+        if (tabLogin) tabLogin.classList.remove("active");
+        if (registerForm) registerForm.classList.add("active");
+        if (loginForm) loginForm.classList.remove("active");
         resetAuthErrors();
     });
 
-    loginForm.addEventListener("submit", async (e) => {
+    if (loginForm) loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const name = $("#login-name").value.trim();
-        const password = $("#login-password").value;
-        const errDiv = $("#login-error");
-        const btnSubmit = $("#btn-login-submit");
+        const emailEl = $("#login-email"); const pwEl = $("#login-password");
+        const errDiv = $("#login-error"); const btnSubmit = $("#btn-login-submit");
+        const email = emailEl ? emailEl.value.trim() : "";
+        const password = pwEl ? pwEl.value : "";
+        if (!email || !password) return;
+        if (errDiv) errDiv.style.display = "none";
 
-        errDiv.style.display = "none";
-        btnSubmit.querySelector(".btn-text").style.display = "none";
-        btnSubmit.querySelector(".btn-loader").style.display = "flex";
-        btnSubmit.disabled = true;
+        if (!supabaseClient) {
+            if (errDiv) { errDiv.textContent = "Could not load login service. Check internet connection."; errDiv.style.display = "block"; }
+            return;
+        }
+
+        const btnText = btnSubmit ? btnSubmit.querySelector(".btn-text") : null;
+        const btnLoader = btnSubmit ? btnSubmit.querySelector(".btn-loader") : null;
+        if (btnText) btnText.style.display = "none";
+        if (btnLoader) btnLoader.style.display = "flex";
+        if (btnSubmit) btnSubmit.disabled = true;
+
+        let timedOut = false;
+        const timeoutId = setTimeout(() => {
+            timedOut = true;
+            if (btnText) btnText.style.display = "inline";
+            if (btnLoader) btnLoader.style.display = "none";
+            if (btnSubmit) btnSubmit.disabled = false;
+            if (errDiv) { errDiv.textContent = "Login timed out. Please check your connection and try again."; errDiv.style.display = "block"; }
+        }, 15000);
 
         try {
-            const resp = await fetch(`${API_BASE}/api/login`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, password }),
-            });
-
-            const data = await resp.json();
-            if (!resp.ok) {
-                throw new Error(data.detail || "Login failed.");
-            }
-
-            currentUser = data;
-            localStorage.setItem("cropAIUser", JSON.stringify(currentUser));
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (timedOut) return;
+            clearTimeout(timeoutId);
+            if (error) throw error;
+            currentUser = { name: data.user.email, id: data.user.id };
+            try { localStorage.setItem("cropAIUser", JSON.stringify(currentUser)); } catch (_) {}
             updateUserUI();
             if (window._navigateTo) window._navigateTo("home");
             loginForm.reset();
             showToast(`Welcome back, ${currentUser.name}!`, "success");
-
-            const historyPage = $("#page-history");
-            if (historyPage && historyPage.classList.contains("active")) {
-                loadHistory();
-            }
+            const hp = $("#page-history"); if (hp && hp.classList.contains("active")) loadHistory();
         } catch (err) {
-            errDiv.textContent = err.message;
-            errDiv.style.display = "block";
+            if (timedOut) return;
+            clearTimeout(timeoutId);
+            if (errDiv) { errDiv.textContent = err.message || "Login failed. Please try again."; errDiv.style.display = "block"; }
         } finally {
-            btnSubmit.querySelector(".btn-text").style.display = "inline";
-            btnSubmit.querySelector(".btn-loader").style.display = "none";
-            btnSubmit.disabled = false;
+            if (!timedOut) {
+                if (btnText) btnText.style.display = "inline";
+                if (btnLoader) btnLoader.style.display = "none";
+                if (btnSubmit) btnSubmit.disabled = false;
+            }
         }
     });
 
-    registerForm.addEventListener("submit", async (e) => {
+    if (registerForm) registerForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const name = $("#reg-name").value.trim();
-        const password = $("#reg-password").value;
-        const confirmPassword = $("#reg-confirm-password").value;
-        const errDiv = $("#reg-error");
-        const btnSubmit = $("#btn-register-submit");
-
-        errDiv.style.display = "none";
+        const emailEl = $("#reg-email"); const pwEl = $("#reg-password"); const cpwEl = $("#reg-confirm-password");
+        const errDiv = $("#reg-error"); const btnSubmit = $("#btn-register-submit");
+        const email = emailEl ? emailEl.value.trim() : "";
+        const password = pwEl ? pwEl.value : "";
+        const confirmPassword = cpwEl ? cpwEl.value : "";
+        if (errDiv) errDiv.style.display = "none";
 
         if (password !== confirmPassword) {
-            errDiv.textContent = "Passwords do not match!";
-            errDiv.style.display = "block";
-            return;
+            if (errDiv) { errDiv.textContent = "Passwords do not match!"; errDiv.style.display = "block"; } return;
+        }
+        if (password.length < 6) {
+            if (errDiv) { errDiv.textContent = "Password must be at least 6 characters."; errDiv.style.display = "block"; } return;
+        }
+        if (!supabaseClient) {
+            if (errDiv) { errDiv.textContent = "Could not load registration service. Check internet connection."; errDiv.style.display = "block"; } return;
         }
 
-        btnSubmit.querySelector(".btn-text").style.display = "none";
-        btnSubmit.querySelector(".btn-loader").style.display = "flex";
-        btnSubmit.disabled = true;
+        const btnText = btnSubmit ? btnSubmit.querySelector(".btn-text") : null;
+        const btnLoader = btnSubmit ? btnSubmit.querySelector(".btn-loader") : null;
+        if (btnText) btnText.style.display = "none";
+        if (btnLoader) btnLoader.style.display = "flex";
+        if (btnSubmit) btnSubmit.disabled = true;
 
         try {
-            const resp = await fetch(`${API_BASE}/api/register`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, password }),
-            });
-
-            const data = await resp.json();
-            if (!resp.ok) {
-                throw new Error(data.detail || "Registration failed.");
-            }
-
-            currentUser = data;
-            localStorage.setItem("cropAIUser", JSON.stringify(currentUser));
-            updateUserUI();
-            if (window._navigateTo) window._navigateTo("home");
-            registerForm.reset();
-            showToast(`Account created! Welcome, ${currentUser.name}!`, "success");
-
-            const historyPage = $("#page-history");
-            if (historyPage && historyPage.classList.contains("active")) {
-                loadHistory();
+            const { data, error } = await supabaseClient.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data.session == null) {
+                showToast("Please check your email to confirm your account before logging in.", "info");
+                registerForm.reset(); if (tabLogin) tabLogin.click();
+            } else {
+                currentUser = { name: data.user.email, id: data.user.id };
+                try { localStorage.setItem("cropAIUser", JSON.stringify(currentUser)); } catch (_) {}
+                updateUserUI();
+                if (window._navigateTo) window._navigateTo("home");
+                registerForm.reset();
+                showToast(`Account created! Welcome, ${currentUser.name}!`, "success");
+                const hp = $("#page-history"); if (hp && hp.classList.contains("active")) loadHistory();
             }
         } catch (err) {
-            errDiv.textContent = err.message;
-            errDiv.style.display = "block";
+            if (errDiv) { errDiv.textContent = err.message || "Registration failed. Please try again."; errDiv.style.display = "block"; }
         } finally {
-            btnSubmit.querySelector(".btn-text").style.display = "inline";
-            btnSubmit.querySelector(".btn-loader").style.display = "none";
-            btnSubmit.disabled = false;
+            if (btnText) btnText.style.display = "inline";
+            if (btnLoader) btnLoader.style.display = "none";
+            if (btnSubmit) btnSubmit.disabled = false;
         }
     });
 
     if (btnLogout) {
         btnLogout.addEventListener("click", () => {
             currentUser = null;
-            localStorage.removeItem("cropAIUser");
+            try { localStorage.removeItem("cropAIUser"); } catch (_) {}
             updateUserUI();
             showToast("Logged out successfully", "info");
             if (window._navigateTo) window._navigateTo("login");
@@ -750,15 +817,17 @@ async function saveToHistory(record) {
         record.user_name = currentUser.name;
     }
     try {
-        await fetch(`${API_BASE}/api/history`, {
+        await fetchWithTimeout(`${getApiBase()}/api/history`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(record),
-        });
+        }, 30000);
     } catch (e) {
-        const local = JSON.parse(localStorage.getItem("cropHistory") || "[]");
-        local.unshift(record);
-        localStorage.setItem("cropHistory", JSON.stringify(local.slice(0, 100)));
+        try {
+            const local = JSON.parse(localStorage.getItem("cropHistory") || "[]");
+            local.unshift(record);
+            localStorage.setItem("cropHistory", JSON.stringify(local.slice(0, 100)));
+        } catch (_) {}
     }
 }
 
@@ -766,15 +835,15 @@ async function loadHistory() {
     let records = [];
     try {
         const url = currentUser && currentUser.name
-            ? `${API_BASE}/api/history?user_name=${encodeURIComponent(currentUser.name)}`
-            : `${API_BASE}/api/history`;
-        const resp = await fetch(url);
+            ? `${getApiBase()}/api/history?user_name=${encodeURIComponent(currentUser.name)}`
+            : `${getApiBase()}/api/history`;
+        const resp = await fetchWithTimeout(url, {}, 30000);
         if (resp.ok) records = await resp.json();
     } catch (e) {
-        records = JSON.parse(localStorage.getItem("cropHistory") || "[]");
-        if (currentUser && currentUser.name) {
-            records = records.filter(r => r.user_name === currentUser.name);
-        }
+        try {
+            records = JSON.parse(localStorage.getItem("cropHistory") || "[]");
+            if (currentUser && currentUser.name) records = records.filter(r => r.user_name === currentUser.name);
+        } catch (_) {}
     }
 
     const tbody = $("#history-tbody");
@@ -812,13 +881,10 @@ async function loadHistory() {
 }
 
 function initHistory() {
-    $("#btn-clear-history").addEventListener("click", async () => {
+    const btnClear = $("#btn-clear-history"); if (!btnClear) return;
+    btnClear.addEventListener("click", async () => {
         if (!confirm("Clear all prediction history?")) return;
-        localStorage.removeItem("cropHistory");
-        // Clear server history by overwriting
-        try {
-            // We don't have a delete endpoint, so just reload
-        } catch (e) { /* */ }
+        try { localStorage.removeItem("cropHistory"); } catch (_) {}
         loadHistory();
         showToast("History cleared", "info");
     });
@@ -887,7 +953,7 @@ function initCropInfoPage() {
 // ── Model Info Page ─────────────────────────────────────────
 async function loadModelInfo() {
     try {
-        const resp = await fetch(`${API_BASE}/api/model-info`);
+        const resp = await fetchWithTimeout(`${getApiBase()}/api/model-info`, {}, 30000);
         if (!resp.ok) return;
         const data = await resp.json();
 
@@ -1176,19 +1242,123 @@ function renderBulkResults(results) {
     area.style.display = "block";
 }
 
+// ── Server Status & Configuration Modal ─────────────────────
+function initServerStatusModal() {
+    const btnStatus = $("#server-status-btn");
+    const modal = $("#server-modal-overlay");
+    const btnClose = $("#btn-close-server-modal");
+    const btnSave = $("#btn-save-server-url");
+    const btnReset = $("#btn-reset-server-url");
+    const inputUrl = $("#server-url-input");
+    const activeUrlEl = $("#server-live-active-url");
+    const liveStatusEl = $("#server-live-status-text");
+    const liveDbEl = $("#server-live-db-text");
+    const statusPill = $("#server-status-btn");
+    const statusLabel = $("#server-status-label");
+
+    if (!btnStatus || !modal) return;
+
+    // Load saved or current URL into input
+    if (inputUrl) { try { inputUrl.value = localStorage.getItem("cropai_backend_url") || (window.__CROPAI_BACKEND || ""); } catch (_) {} }
+    if (activeUrlEl) activeUrlEl.textContent = currentBase || "http://127.0.0.1:8000";
+
+    btnStatus.addEventListener("click", () => {
+        modal.style.display = "flex";
+        checkServerHealth();
+    });
+
+    btnClose.addEventListener("click", () => {
+        modal.style.display = "none";
+    });
+
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.style.display = "none";
+    });
+
+    if (btnSave) btnSave.addEventListener("click", () => {
+        const val = inputUrl ? inputUrl.value.trim() : "";
+        if (val) {
+            try { localStorage.setItem("cropai_backend_url", val); } catch (_) {}
+            window.__CROPAI_BACKEND = val;
+            window.API_BASE = val;
+            showToast("Backend URL updated: " + val, "success");
+        } else {
+            try { localStorage.removeItem("cropai_backend_url"); } catch (_) {}
+            window.__CROPAI_BACKEND = undefined;
+            showToast("Reset to default URL", "info");
+        }
+        checkServerHealth();
+        modal.style.display = "none";
+    });
+
+    if (btnReset) btnReset.addEventListener("click", () => {
+        try { localStorage.removeItem("cropai_backend_url"); } catch (_) {}
+        window.__CROPAI_BACKEND = undefined;
+        if (inputUrl) inputUrl.value = "";
+        checkServerHealth();
+        showToast("Reset to default backend host", "info");
+    });
+
+    // Check health immediately and repeat every 20 s
+    checkServerHealth();
+    setInterval(checkServerHealth, 20000);
+}
+
+async function checkServerHealth() {
+    const statusPill = $("#server-status-btn"); const statusLabel = $("#server-status-label");
+    const liveStatusEl = $("#server-live-status-text"); const liveDbEl = $("#server-live-db-text");
+    const activeUrlEl = $("#server-live-active-url");
+    const base = getApiBase();
+    if (activeUrlEl) activeUrlEl.textContent = base || window.location.origin;
+
+    let supabaseOk = false;
+    let backendOk = false;
+
+    // (a) Check Supabase with getSession — no DB table query needed
+    if (supabaseClient) {
+        try { const { error } = await supabaseClient.auth.getSession(); supabaseOk = !error; }
+        catch (_) { supabaseOk = false; }
+    }
+
+    // (b) Fetch /api/health with 8-second timeout
+    try {
+        const resp = await fetchWithTimeout(`${base || window.location.origin}/api/health`, {}, 8000);
+        backendOk = resp.ok;
+    } catch (_) { backendOk = false; }
+
+    if (statusPill) statusPill.classList.remove("connected", "error", "warning");
+    if (backendOk) {
+        if (statusPill) statusPill.classList.add("connected");
+        if (statusLabel) statusLabel.textContent = "Online";
+        if (liveStatusEl) liveStatusEl.innerHTML = '<span style="color:#22c55e;">● Online</span>';
+        if (liveDbEl) liveDbEl.textContent = supabaseOk ? "Supabase PostgreSQL (Cloud)" : "Local JSON";
+    } else if (supabaseOk) {
+        if (statusPill) statusPill.classList.add("warning");
+        if (statusLabel) statusLabel.textContent = "Backend offline";
+        if (liveStatusEl) liveStatusEl.innerHTML = '<span style="color:#f59e0b;">● Backend offline — Supabase reachable</span>';
+        if (liveDbEl) liveDbEl.textContent = "Supabase PostgreSQL (Cloud)";
+    } else {
+        if (statusPill) statusPill.classList.add("error");
+        if (statusLabel) statusLabel.textContent = "Offline";
+        if (liveStatusEl) liveStatusEl.innerHTML = '<span style="color:#ef4444;">● Offline</span>';
+        if (liveDbEl) liveDbEl.textContent = "Unavailable";
+    }
+}
+
 // ── Init ────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
-    initNavigation();
-    initAuth();
-    initParticles();
-    initPredictForm();
-    initBulkCSV();
-    initLocation();
-    initHistory();
-    initCropInfoPage();
-    loadModelInfo();
-
-    // Start on the public home page. Protected tools redirect to login when opened.
-    window._navigateTo("home");
+    try { initSupabase(); } catch (e) { console.error("initSupabase", e); }
+    // initAuth and initNavigation must always run
+    try { initNavigation(); } catch (e) { console.error("initNavigation", e); }
+    try { initAuth(); } catch (e) { console.error("initAuth", e); }
+    try { initServerStatusModal(); } catch (e) { console.error("initServerStatusModal", e); }
+    try { initParticles(); } catch (e) { console.error("initParticles", e); }
+    try { initPredictForm(); } catch (e) { console.error("initPredictForm", e); }
+    try { initBulkCSV(); } catch (e) { console.error("initBulkCSV", e); }
+    try { initLocation(); } catch (e) { console.error("initLocation", e); }
+    try { initHistory(); } catch (e) { console.error("initHistory", e); }
+    try { initCropInfoPage(); } catch (e) { console.error("initCropInfoPage", e); }
+    try { loadModelInfo(); } catch (e) { console.error("loadModelInfo", e); }
+    if (window._navigateTo) window._navigateTo("home");
 });
 

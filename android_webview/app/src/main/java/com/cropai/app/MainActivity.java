@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
         Button retryBtn = findViewById(R.id.btn_retry);
 
         // Read backend URL from manifest meta-data
-        backendUrl = "http://10.0.2.2:8000"; // default for emulator
+        backendUrl = "https://cropai-backend.onrender.com"; // default for production
         try {
             ApplicationInfo appInfo = getPackageManager()
                 .getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA);
@@ -83,12 +83,17 @@ public class MainActivity extends AppCompatActivity {
         } catch (PackageManager.NameNotFoundException ignored) { }
 
         // ── Configure WebView ──
+        if (0 != (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
+        settings.setAllowFileAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setGeolocationEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -118,6 +123,9 @@ public class MainActivity extends AppCompatActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 swipeRefresh.setRefreshing(true);
+                // Pre-inject backend URL early
+                String earlyInject = "window.__CROPAI_BACKEND = '" + backendUrl + "';";
+                view.evaluateJavascript(earlyInject, null);
             }
 
             @Override
@@ -129,14 +137,8 @@ public class MainActivity extends AppCompatActivity {
 
                 // Inject the backend URL into the page so API calls work
                 String injectScript =
-                    "javascript:(function() {" +
-                    "  if (typeof window.__CROPAI_BACKEND === 'undefined') {" +
-                    "    window.__CROPAI_BACKEND = '" + backendUrl + "';" +
-                    "    if (typeof API_BASE !== 'undefined') {" +
-                    "      window.API_BASE = '" + backendUrl + "';" +
-                    "    }" +
-                    "  }" +
-                    "})();";
+                    "window.__CROPAI_BACKEND = '" + backendUrl + "';\n" +
+                    "window.API_BASE = '" + backendUrl + "';";
                 view.evaluateJavascript(injectScript, null);
             }
 
@@ -144,8 +146,8 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
                 super.onReceivedError(view, request, error);
-                // Only show error for main frame failures
-                if (request.isForMainFrame()) {
+                // Only show error for main frame failures (ignore missing favicons, etc.)
+                if (request.isForMainFrame() && request.getUrl().toString().startsWith("file:///android_asset")) {
                     showError();
                 }
             }

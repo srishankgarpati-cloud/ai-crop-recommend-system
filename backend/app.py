@@ -21,6 +21,7 @@ import secrets
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from dotenv import load_dotenv
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
@@ -30,6 +31,8 @@ from pydantic import BaseModel, Field
 
 # ── Paths ────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
 MODEL_PATH = BASE_DIR / "model" / "crop_model.pkl"
 ENCODER_PATH = BASE_DIR / "model" / "label_encoder.pkl"
 METADATA_PATH = BASE_DIR / "model" / "model_metadata.json"
@@ -37,6 +40,23 @@ HISTORY_PATH = BASE_DIR / "backend" / "history.json"
 USERS_PATH = BASE_DIR / "backend" / "users.json"
 SOIL_DATA_PATH = BASE_DIR / "data" / "soil_data.csv"
 MAX_SOIL_DISTANCE_KM = float(os.environ.get("MAX_SOIL_DISTANCE_KM", "50"))
+
+# ── Supabase Cloud Database Client ───────────────────────────────────
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip()
+SUPABASE_KEY = (
+    os.environ.get("SUPABASE_SECRET_KEY")
+    or os.environ.get("SUPABASE_KEY")
+    or os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+).strip()
+
+supabase_client = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        from supabase import create_client
+        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        print(f"[OK] Supabase connected ({SUPABASE_URL})")
+    except Exception as exc:
+        print(f"[WARN] Supabase initialization failed ({exc}). Using local JSON fallback.")
 
 # ── Load model artefacts ─────────────────────────────────────────────
 if MODEL_PATH.exists() and ENCODER_PATH.exists():
@@ -162,36 +182,138 @@ def _hash_password(password: str, salt: str = None) -> tuple[str, str]:
 
 def _load_users() -> list:
     if USERS_PATH.exists():
-        with open(USERS_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(USERS_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return []
     return []
 
 
 def _save_users(users: list):
-    with open(USERS_PATH, "w", encoding="utf-8") as f:
-        json.dump(users, f, indent=2, ensure_ascii=False)
+    try:
+        with open(USERS_PATH, "w", encoding="utf-8") as f:
+            json.dump(users, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        print(f"[WARN] Failed to write users.json: {e}")
 
 
-# ── Helper: history persistence (JSON file) ─────────────────────────
+# ── Supabase Database Helpers ────────────────────────────────────────
+def _supabase_get_user(name: str) -> dict | None:
+    if not supabase_client:
+        return None
+    try:
+        response = supabase_client.table("users").select("*").ilike("name", name.strip()).limit(1).execute()
+        if response.data and len(response.data) > 0:
+            return response.data[0]
+    except Exception as e:
+        print(f"[Supabase] get_user notice: {e}")
+    return None
+
+
+def _supabase_save_user(user_dict: dict) -> bool:
+    if not supabase_client:
+        return False
+    try:
+        supabase_client.table("users").insert({
+            "name": user_dict["name"],
+            "password_hash": user_dict["password_hash"],
+            "salt": user_dict["salt"],
+            "created_at": user_dict.get("created_at") or datetime.now(timezone.utc).isoformat()
+        }).execute()
+        return True
+    except Exception as e:
+        print(f"[Supabase] save_user notice: {e}")
+        return False
+
+
+def _supabase_get_history(user_name: str = None) -> list | None:
+    if not supabase_client:
+        return None
+    try:
+        query = supabase_client.table("history").select("*").order("created_at", desc=True).limit(100)
+        if user_name:
+            query = query.ilike("user_name", user_name.strip())
+        response = query.execute()
+        if response.data is not None:
+            mapped = []
+            for item in response.data:
+                mapped.append({
+                    "id": item.get("id"),
+                    "N": float(item.get("n", 0) or 0),
+                    "P": float(item.get("p", 0) or 0),
+                    "K": float(item.get("k", 0) or 0),
+                    "temperature": float(item.get("temperature", 0) or 0),
+                    "humidity": float(item.get("humidity", 0) or 0),
+                    "ph": float(item.get("ph", 0) or 0),
+                    "rainfall": float(item.get("rainfall", 0) or 0),
+                    "location": item.get("location", "") or "",
+                    "crop": item.get("crop", "") or "",
+                    "confidence": float(item.get("confidence", 0) or 0),
+                    "timestamp": item.get("created_at", "") or "",
+                    "user_name": item.get("user_name", "") or ""
+                })
+            return mapped
+    except Exception as e:
+        print(f"[Supabase] get_history notice: {e}")
+    return None
+
+
+def _supabase_save_history(record: dict) -> bool:
+    if not supabase_client:
+        return False
+    try:
+        supabase_client.table("history").insert({
+            "user_name": record.get("user_name") or "Farmer",
+            "n": float(record.get("N", 0)),
+            "p": float(record.get("P", 0)),
+            "k": float(record.get("K", 0)),
+            "temperature": float(record.get("temperature", 0)),
+            "humidity": float(record.get("humidity", 0)),
+            "ph": float(record.get("ph", 0)),
+            "rainfall": float(record.get("rainfall", 0)),
+            "location": record.get("location", "") or "",
+            "crop": record.get("crop", "") or "",
+            "confidence": float(record.get("confidence", 0)),
+            "created_at": record.get("timestamp") or datetime.now(timezone.utc).isoformat()
+        }).execute()
+        return True
+    except Exception as e:
+        print(f"[Supabase] save_history notice: {e}")
+        return False
+
+
+# ── Helper: history persistence (JSON file fallback) ─────────────────
 def _load_history() -> list:
     if HISTORY_PATH.exists():
-        with open(HISTORY_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(HISTORY_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return []
     return []
 
 
 def _save_history(records: list):
-    with open(HISTORY_PATH, "w", encoding="utf-8") as f:
-        json.dump(records, f, indent=2, ensure_ascii=False)
+    try:
+        with open(HISTORY_PATH, "w", encoding="utf-8") as f:
+            json.dump(records, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        print(f"[WARN] Failed to write history.json: {e}")
 
 
 # ── User Auth Routes ─────────────────────────────────────────────────
 @app.post("/api/register", response_model=UserResponse)
 async def register(user: UserRegister):
-    users = _load_users()
     name_clean = user.name.strip()
     
-    # Check duplicate
+    # 1. Check Supabase
+    sb_user = _supabase_get_user(name_clean)
+    if sb_user:
+        raise HTTPException(status_code=400, detail="User with this name already exists. Please login instead.")
+    
+    # 2. Check local JSON
+    users = _load_users()
     for u in users:
         if u["name"].lower() == name_clean.lower():
             raise HTTPException(status_code=400, detail="User with this name already exists. Please login instead.")
@@ -204,6 +326,9 @@ async def register(user: UserRegister):
         "salt": salt,
         "created_at": created_at,
     }
+    
+    # Save to Supabase and mirror to local JSON
+    _supabase_save_user(new_user)
     users.append(new_user)
     _save_users(users)
     return UserResponse(name=name_clean, created_at=created_at)
@@ -211,23 +336,62 @@ async def register(user: UserRegister):
 
 @app.post("/api/login", response_model=UserResponse)
 async def login(credentials: UserLogin):
-    users = _load_users()
     name_clean = credentials.name.strip()
-    
     matched_user = None
-    for u in users:
-        if u["name"].lower() == name_clean.lower():
-            matched_user = u
-            break
+
+    # 1. Try fetching from Supabase
+    sb_user = _supabase_get_user(name_clean)
+    if sb_user:
+        matched_user = sb_user
+
+    # 2. Fallback to local JSON
+    if not matched_user:
+        users = _load_users()
+        for u in users:
+            if u["name"].lower() == name_clean.lower():
+                matched_user = u
+                break
             
     if not matched_user:
         raise HTTPException(status_code=401, detail="User not found. Please register first.")
         
     calc_hash, _ = _hash_password(credentials.password, matched_user["salt"])
     if secrets.compare_digest(calc_hash, matched_user["password_hash"]):
-        return UserResponse(name=matched_user["name"], created_at=matched_user["created_at"])
+        return UserResponse(name=matched_user["name"], created_at=matched_user.get("created_at", ""))
     else:
         raise HTTPException(status_code=401, detail="Invalid name or password.")
+
+
+# ── Database Status Route ─────────────────────────────────────────────
+@app.get("/api/db-status")
+async def get_db_status():
+    if not supabase_client:
+        return {
+            "status": "local_only",
+            "provider": "local_json",
+            "message": "Supabase credentials not active. Using local JSON files."
+        }
+    try:
+        users_resp = supabase_client.table("users").select("name").limit(1).execute()
+        history_resp = supabase_client.table("history").select("crop").limit(1).execute()
+        return {
+            "status": "connected",
+            "provider": "supabase",
+            "url": SUPABASE_URL,
+            "tables": {
+                "users": "ready",
+                "history": "ready"
+            }
+        }
+    except Exception as e:
+        return {
+            "status": "tables_pending",
+            "provider": "supabase",
+            "url": SUPABASE_URL,
+            "message": "Connected to Supabase project, but tables need to be created.",
+            "error": str(e),
+            "setup_file": "data/supabase_schema.sql"
+        }
 
 
 # ── Routes ───────────────────────────────────────────────────────────
@@ -311,6 +475,12 @@ async def predict_bulk(file: UploadFile = File(...)):
 
 @app.get("/api/history")
 async def get_history(user_name: str = Query(None)):
+    # 1. Try Supabase
+    sb_records = _supabase_get_history(user_name)
+    if sb_records is not None and len(sb_records) > 0:
+        return sb_records
+
+    # 2. Fallback to local JSON
     history = _load_history()
     if user_name:
         history = [r for r in history if r.get("user_name", "").lower() == user_name.strip().lower()]
@@ -319,12 +489,16 @@ async def get_history(user_name: str = Query(None)):
 
 @app.post("/api/history")
 async def save_history(record: HistoryRecord):
-    records = _load_history()
     data = record.dict()
     if not data.get("timestamp"):
         data["timestamp"] = datetime.now(timezone.utc).isoformat()
+        
+    # Save to Supabase
+    _supabase_save_history(data)
+
+    # Also keep in local history.json for offline backup
+    records = _load_history()
     records.insert(0, data)  # newest first
-    # Keep last 100 records
     records = records[:100]
     _save_history(records)
     return {"status": "saved", "total": len(records)}
@@ -505,6 +679,13 @@ async def get_weather_by_city(city: str = Query(..., min_length=2)):
     weather["latitude"] = place["latitude"]
     weather["longitude"] = place["longitude"]
     return weather
+
+
+# ── Health check ──────────────────────────────────────────────────────
+@app.get("/api/health")
+async def health_check():
+    """Simple liveness probe used by the frontend Server status badge."""
+    return {"status": "ok"}
 
 
 # ── Serve frontend (production) ─────────────────────────────────────

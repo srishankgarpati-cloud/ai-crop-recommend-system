@@ -29,6 +29,10 @@
             <a href="#" class="nav-link" data-page="model" id="nav-model">Model</a>
         </div>
         <div class="nav-user-area" id="nav-user-area">
+            <div class="server-status-pill" id="server-status-btn" title="Backend Server & Supabase Database Status">
+                <span class="status-dot" id="server-status-dot"></span>
+                <span id="server-status-label">Server</span>
+            </div>
             <button class="btn btn-sm btn-outline btn-auth" id="btn-open-auth">
                 <span>🔑 Login / Register</span>
             </button>
@@ -477,9 +481,9 @@
                     <p>Enter your credentials to log in to your account</p>
                 </div>
                 <div class="form-group">
-                    <label for="login-name">Name / Username</label>
+                    <label for="login-email">Email Address</label>
                     <div class="input-wrapper">
-                        <input type="text" id="login-name" name="name" placeholder="e.g. John Farmer" required>
+                        <input type="email" id="login-email" name="email" placeholder="e.g. farmer@example.com" required>
                     </div>
                 </div>
                 <div class="form-group">
@@ -502,15 +506,15 @@
                     <p>Register with your name and password to get started</p>
                 </div>
                 <div class="form-group">
-                    <label for="reg-name">Your Name</label>
+                    <label for="reg-email">Email Address</label>
                     <div class="input-wrapper">
-                        <input type="text" id="reg-name" name="name" placeholder="e.g. John Farmer" minlength="2" maxlength="50" required>
+                        <input type="email" id="reg-email" name="email" placeholder="e.g. farmer@example.com" required>
                     </div>
                 </div>
                 <div class="form-group">
                     <label for="reg-password">Password</label>
                     <div class="input-wrapper">
-                        <input type="password" id="reg-password" name="password" placeholder="Choose a password (min 4 chars)" minlength="4" required>
+                        <input type="password" id="reg-password" name="password" placeholder="Choose a password (min 6 chars)" minlength="6" required>
                     </div>
                 </div>
                 <div class="form-group">
@@ -529,9 +533,41 @@
         </div>
     </section>
 
+    <!-- ═══════════════════ SERVER CONFIG MODAL ═══════════════════ -->
+    <div class="modal-overlay" id="server-modal-overlay" style="display: none;">
+        <div class="modal-content auth-modal">
+            <button class="modal-close" id="btn-close-server-modal">&times;</button>
+            <div class="auth-header">
+                <h2>🌐 Server & Database Status</h2>
+                <p>Configure backend API URL & verify Supabase connection</p>
+            </div>
+            <div class="server-config-modal-body">
+                <div class="server-info-box" id="server-live-info">
+                    <strong>Status:</strong> <span id="server-live-status-text">Checking...</span><br>
+                    <strong>Database:</strong> <span id="server-live-db-text">Supabase PostgreSQL</span><br>
+                    <strong>Active URL:</strong> <code id="server-live-active-url">http://127.0.0.1:8000</code>
+                </div>
+                <div class="form-group">
+                    <label for="server-url-input">Custom Backend URL (optional)</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="server-url-input" placeholder="e.g. http://192.168.1.15:8000 or https://cropai.onrender.com">
+                    </div>
+                    <small style="color: var(--gray-400); font-size: 0.8rem; margin-top: 4px; display: block;">
+                        💡 When testing the Android APK on a physical phone, enter your computer's local Wi-Fi IP.
+                    </small>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="btn btn-primary" id="btn-save-server-url" style="flex: 1;">Save & Reconnect</button>
+                    <button type="button" class="btn btn-secondary" id="btn-reset-server-url">Reset Default</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ═══════════════════ TOAST NOTIFICATION ═══════════════════ -->
     <div class="toast-container" id="toast-container"></div>
 
+    <script src="supabase.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

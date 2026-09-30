@@ -33,7 +33,7 @@
         <!-- Server configuration: change this to your backend URL -->
         <meta-data
             android:name="com.cropai.BACKEND_URL"
-            android:value="http://10.0.2.2:8000" />
+            android:value="https://cropai-backend.onrender.com" />
 
     </application>
 </manifest>
