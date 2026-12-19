@@ -33,7 +33,17 @@
         <!-- Server configuration: change this to your backend URL -->
         <meta-data
             android:name="com.cropai.BACKEND_URL"
-            android:value="https://cropai-backend.onrender.com" />
+            android:value="https://cropai-smart.netlify.app" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 </manifest>

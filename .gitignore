@@ -46,3 +46,6 @@ supabase/.temp/
 __pycache__/
 build/
 .gradle/
+
+android_webview/jdk/
+model/*.json

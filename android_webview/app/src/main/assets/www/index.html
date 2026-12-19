@@ -24,11 +24,16 @@
         <div class="nav-links">
             <a href="#" class="nav-link active" data-page="home" id="nav-home">Home</a>
             <a href="#" class="nav-link" data-page="recommend" id="nav-recommend">Recommend</a>
+            <a href="#" class="nav-link" data-page="advanced" id="nav-advanced">⚡ Tools</a>
             <a href="#" class="nav-link" data-page="crops" id="nav-crops">Crop Info</a>
             <a href="#" class="nav-link" data-page="history" id="nav-history">History</a>
             <a href="#" class="nav-link" data-page="model" id="nav-model">Model</a>
         </div>
         <div class="nav-user-area" id="nav-user-area">
+            <button type="button" class="nav-alert-pill" id="nav-alerts-btn" title="Smart Weather & Crop Alerts">
+                <span>🔔</span>
+                <span class="alert-count-badge" id="nav-alerts-badge">0</span>
+            </button>
             <div class="server-status-pill" id="server-status-btn" title="Backend Server & Supabase Database Status">
                 <span class="status-dot" id="server-status-dot"></span>
                 <span id="server-status-label">Server</span>
@@ -119,6 +124,53 @@
                     <h3>Get Recommendation</h3>
                     <p>Receive the best crop recommendation with confidence score and growing tips.</p>
                 </div>
+            </div>
+
+            <div class="advanced-showcase-header">
+                <h2 class="section-title" style="margin-top: 64px; margin-bottom: 12px;">Smart Farming Suite</h2>
+                <p class="page-desc" style="margin-bottom: 32px;">10 intelligent agronomy tools built directly into CropAI — works online and offline.</p>
+            </div>
+            <div class="adv-home-grid">
+                <button type="button" class="adv-home-card" data-adv-tab="fertilizer">
+                    <span class="adv-home-icon">🌾</span>
+                    <div><strong>Fertilizer Advisor</strong><small>NPK deficiency & dosage plan</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="irrigation">
+                    <span class="adv-home-icon">💧</span>
+                    <div><strong>Irrigation Advisor</strong><small>When & how much water to use</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="calendar">
+                    <span class="adv-home-icon">📅</span>
+                    <div><strong>Crop Calendar</strong><small>Sowing, growth & harvest timelines</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="location">
+                    <span class="adv-home-icon">🗺️</span>
+                    <div><strong>Location Farming</strong><small>GPS soil + weather crop match</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="profit">
+                    <span class="adv-home-icon">💰</span>
+                    <div><strong>Profit Calculator</strong><small>Investment, revenue & ROI per acre</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="rotation">
+                    <span class="adv-home-icon">🔄</span>
+                    <div><strong>Crop Rotation</strong><small>Next-season soil health planner</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="pest">
+                    <span class="adv-home-icon">🐛</span>
+                    <div><strong>Pest Detection</strong><small>Leaf photo & symptom diagnosis</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="compare">
+                    <span class="adv-home-icon">🌿</span>
+                    <div><strong>Crop Comparison</strong><small>Compare 3 crops side by side</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-adv-tab="alerts">
+                    <span class="adv-home-icon">🔔</span>
+                    <div><strong>Smart Alerts</strong><small>Rain, irrigation & blight alerts</small></div>
+                </button>
+                <button type="button" class="adv-home-card" data-go-page="history">
+                    <span class="adv-home-icon">📊</span>
+                    <div><strong>Farming History</strong><small>Saved predictions & farm records</small></div>
+                </button>
             </div>
         </div>
     </section>
@@ -343,6 +395,351 @@
         </div>
     </section>
 
+    <!-- ═══════════════════ ADVANCED TOOLS PAGE ═══════════════════ -->
+    <section class="page" id="page-advanced">
+        <div class="container">
+            <div class="page-header" style="margin-bottom: 24px;">
+                <h1 class="page-title">Smart <span class="gradient-text">Farming Tools</span></h1>
+                <p class="page-desc">All-in-one fertilizer, irrigation, calendar, profit, rotation, comparison, pest scan & alerts suite.</p>
+            </div>
+
+            <div class="adv-tabs-bar" id="adv-tabs-bar">
+                <button type="button" class="adv-tab-btn active" data-adv="fertilizer">🌾 Fertilizer</button>
+                <button type="button" class="adv-tab-btn" data-adv="irrigation">💧 Irrigation</button>
+                <button type="button" class="adv-tab-btn" data-adv="calendar">📅 Calendar</button>
+                <button type="button" class="adv-tab-btn" data-adv="location">🗺️ Location</button>
+                <button type="button" class="adv-tab-btn" data-adv="profit">💰 Profit</button>
+                <button type="button" class="adv-tab-btn" data-adv="rotation">🔄 Rotation</button>
+                <button type="button" class="adv-tab-btn" data-adv="pest">🐛 Pest Scan</button>
+                <button type="button" class="adv-tab-btn" data-adv="compare">🌿 Compare 3</button>
+                <button type="button" class="adv-tab-btn" data-adv="alerts">🔔 Alerts</button>
+            </div>
+
+            <!-- 1. Fertilizer Recommendation -->
+            <div class="adv-panel active" id="adv-panel-fertilizer">
+                <div class="adv-grid-2">
+                    <div class="form-card glass-card">
+                        <div class="form-header">
+                            <h2>🌾 Fertilizer Recommendation</h2>
+                            <button type="button" class="btn btn-sm btn-outline" id="btn-fert-sync">Sync Field NPK</button>
+                        </div>
+                        <form id="fert-form" class="adv-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="fert-crop">Target Crop</label>
+                                    <div class="input-wrapper"><select id="fert-crop" class="adv-select"></select></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fert-area">Field Area (Acres)</label>
+                                    <div class="input-wrapper"><input type="number" id="fert-area" min="0.1" step="0.5" value="2" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fert-n">Soil Nitrogen (N)</label>
+                                    <div class="input-wrapper"><input type="number" id="fert-n" min="0" max="300" step="1" value="35" required><span class="input-unit">kg/ha</span></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fert-p">Soil Phosphorus (P)</label>
+                                    <div class="input-wrapper"><input type="number" id="fert-p" min="0" max="300" step="1" value="22" required><span class="input-unit">kg/ha</span></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fert-k">Soil Potassium (K)</label>
+                                    <div class="input-wrapper"><input type="number" id="fert-k" min="0" max="300" step="1" value="28" required><span class="input-unit">kg/ha</span></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fert-ph">Soil pH</label>
+                                    <div class="input-wrapper"><input type="number" id="fert-ph" min="0" max="14" step="0.1" value="6.2" required><span class="input-unit">pH</span></div>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary full-width">Calculate Fertilizer Plan</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="glass-card adv-result-card" id="fert-result">
+                        <div class="adv-empty-state"><span>🌾</span><p>Enter soil NPK values or click <strong>Sync Field NPK</strong> to get an exact fertilizer dosage plan.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Irrigation Advisor -->
+            <div class="adv-panel" id="adv-panel-irrigation">
+                <div class="adv-grid-2">
+                    <div class="form-card glass-card">
+                        <div class="form-header">
+                            <h2>💧 Irrigation Advisor</h2>
+                            <button type="button" class="btn btn-sm btn-outline" id="btn-irr-sync">Sync Live Weather</button>
+                        </div>
+                        <form id="irr-form" class="adv-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="irr-crop">Crop</label>
+                                    <div class="input-wrapper"><select id="irr-crop" class="adv-select"></select></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="irr-stage">Growth Stage</label>
+                                    <div class="input-wrapper">
+                                        <select id="irr-stage" class="adv-select">
+                                            <option value="initial">Initial / Seedling</option>
+                                            <option value="vegetative" selected>Vegetative Growth</option>
+                                            <option value="flowering">Flowering / Fruit Set</option>
+                                            <option value="maturity">Maturity / Ripening</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="irr-soil">Soil Texture</label>
+                                    <div class="input-wrapper">
+                                        <select id="irr-soil" class="adv-select">
+                                            <option value="sandy">Sandy (Fast Drain)</option>
+                                            <option value="loamy" selected>Loamy (Balanced)</option>
+                                            <option value="clayey">Clayey (High Retention)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="irr-area">Area (Acres)</label>
+                                    <div class="input-wrapper"><input type="number" id="irr-area" min="0.1" step="0.5" value="2" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="irr-temp">Temperature (°C)</label>
+                                    <div class="input-wrapper"><input type="number" id="irr-temp" min="-10" max="60" step="0.5" value="30" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="irr-hum">Humidity (%)</label>
+                                    <div class="input-wrapper"><input type="number" id="irr-hum" min="0" max="100" step="1" value="62" required></div>
+                                </div>
+                                <div class="form-group full-width">
+                                    <label for="irr-rain">Recent / Forecast Rainfall (mm)</label>
+                                    <div class="input-wrapper"><input type="number" id="irr-rain" min="0" max="500" step="0.5" value="0" required><span class="input-unit">mm</span></div>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary full-width">Get Water Schedule</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="glass-card adv-result-card" id="irr-result">
+                        <div class="adv-empty-state"><span>💧</span><p>Configure crop, growth stage & weather to calculate liters per acre and next watering date.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Crop Calendar -->
+            <div class="adv-panel" id="adv-panel-calendar">
+                <div class="adv-grid-2">
+                    <div class="form-card glass-card">
+                        <div class="form-header"><h2>📅 Crop Calendar & Field Planner</h2></div>
+                        <form id="cal-form" class="adv-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="cal-crop">Select Crop</label>
+                                    <div class="input-wrapper"><select id="cal-crop" class="adv-select"></select></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cal-sow">Sowing / Start Date</label>
+                                    <div class="input-wrapper"><input type="date" id="cal-sow" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cal-area">Plot Size (Acres)</label>
+                                    <div class="input-wrapper"><input type="number" id="cal-area" min="0.1" step="0.5" value="1"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cal-notes">Plot Notes (optional)</label>
+                                    <div class="input-wrapper"><input type="text" id="cal-notes" placeholder="e.g. North Borewell Plot"></div>
+                                </div>
+                            </div>
+                            <div class="form-actions" style="justify-content: space-between;">
+                                <button type="button" class="btn btn-outline" id="btn-cal-preview">Preview Timeline</button>
+                                <button type="submit" class="btn btn-primary">Save to My Calendar</button>
+                            </div>
+                        </form>
+                        <div style="margin-top: 24px;">
+                            <h3 style="font-size: 1rem; margin-bottom: 12px; color: var(--green-300);">📌 My Scheduled Crops</h3>
+                            <div id="cal-saved-list" class="cal-saved-list"></div>
+                        </div>
+                    </div>
+                    <div class="glass-card adv-result-card" id="cal-result">
+                        <div class="adv-empty-state"><span>📅</span><p>Pick any crop and sowing date to view sowing, vegetative, flowering, and harvesting milestones.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Location-Based Farming -->
+            <div class="adv-panel" id="adv-panel-location">
+                <div class="glass-card" style="padding: 28px; margin-bottom: 24px;">
+                    <div class="form-header">
+                        <div>
+                            <h2>🗺️ Location-Based Smart Farming</h2>
+                            <p style="color: var(--gray-400); font-size: 0.9rem; margin-top: 4px;">Combines GPS soil profile + live Open-Meteo weather + AI Random Forest rankings for your exact farm coordinates.</p>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btn-loc-analyze">📍 Use My GPS Location</button>
+                    </div>
+                    <div class="adv-inline-search">
+                        <div class="input-wrapper" style="flex:1;">
+                            <input type="text" id="loc-city-input" placeholder="Or enter City / District (e.g. Davanagere, Nashik, Ludhiana)">
+                        </div>
+                        <button type="button" class="btn btn-outline" id="btn-loc-city">Search Location</button>
+                    </div>
+                </div>
+                <div id="loc-result" class="glass-card adv-result-card">
+                    <div class="adv-empty-state"><span>🗺️</span><p>Click <strong>Use My GPS Location</strong> or search your city to generate a hyper-local farming report.</p></div>
+                </div>
+            </div>
+
+            <!-- 5. Profit Calculator -->
+            <div class="adv-panel" id="adv-panel-profit">
+                <div class="adv-grid-2">
+                    <div class="form-card glass-card">
+                        <div class="form-header">
+                            <h2>💰 Farm Profit & ROI Calculator</h2>
+                            <button type="button" class="btn btn-sm btn-outline" id="btn-profit-preset">Auto-Fill Crop Preset</button>
+                        </div>
+                        <form id="profit-form" class="adv-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="prof-crop">Crop</label>
+                                    <div class="input-wrapper"><select id="prof-crop" class="adv-select"></select></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-area">Farm Area (Acres)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-area" min="0.1" step="0.5" value="2" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-yield">Expected Yield / Acre (Tons)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-yield" min="0.1" step="0.1" value="2.4" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-price">Market Price / Ton (₹)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-price" min="0" step="100" value="23000" required></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-seed">Seed Cost / Acre (₹)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-seed" min="0" step="100" value="1800"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-fert">Fertilizer & Pest Cost / Acre (₹)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-fert" min="0" step="100" value="4800"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-irr">Irrigation & Power / Acre (₹)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-irr" min="0" step="100" value="2500"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-labor">Labor & Harvest / Acre (₹)</label>
+                                    <div class="input-wrapper"><input type="number" id="prof-labor" min="0" step="100" value="10900"></div>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary full-width">Calculate Investment & Profit</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="glass-card adv-result-card" id="profit-result">
+                        <div class="adv-empty-state"><span>💰</span><p>Select a crop or adjust acre costs & market price to estimate total investment, revenue, break-even yield & net profit.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Crop Rotation -->
+            <div class="adv-panel" id="adv-panel-rotation">
+                <div class="glass-card" style="padding: 28px; margin-bottom: 24px;">
+                    <div class="form-header"><h2>🔄 Next-Season Crop Rotation Planner</h2></div>
+                    <div class="adv-inline-search">
+                        <div class="input-wrapper" style="flex:1;">
+                            <select id="rot-crop" class="adv-select"></select>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btn-rot-check">Suggest Next Season Crops</button>
+                    </div>
+                </div>
+                <div id="rot-result" class="glass-card adv-result-card"></div>
+            </div>
+
+            <!-- 7. Pest Detection -->
+            <div class="adv-panel" id="adv-panel-pest">
+                <div class="adv-grid-2">
+                    <div class="form-card glass-card">
+                        <div class="form-header"><h2>🐛 Leaf & Pest Image Diagnosis</h2></div>
+                        <form id="pest-form" class="adv-form">
+                            <div class="form-group" style="margin-bottom: 14px;">
+                                <label for="pest-crop">Affected Crop</label>
+                                <div class="input-wrapper"><select id="pest-crop" class="adv-select"></select></div>
+                            </div>
+                            <div class="pest-upload-box" id="pest-dropzone">
+                                <input type="file" id="pest-file-input" accept="image/*" style="display:none;">
+                                <div id="pest-preview-wrap" style="display:none; margin-bottom:12px;">
+                                    <img id="pest-preview-img" alt="Uploaded leaf preview" style="max-height: 200px; margin: 0 auto; border-radius: 10px; border: 1px solid var(--border-glass);">
+                                </div>
+                                <div class="dropzone-icon">📸</div>
+                                <div class="dropzone-text">Tap to capture or upload leaf/pest photo</div>
+                                <small id="pest-file-name" style="color: var(--green-400); display:block; margin-top:6px;"></small>
+                            </div>
+                            <div class="form-group" style="margin-top: 16px;">
+                                <label>Observed Symptoms (select all that match)</label>
+                                <div class="symptom-chips" id="symptom-chips">
+                                    <button type="button" class="symptom-chip" data-sym="holes chewing">🕳️ Leaf Holes / Chewing</button>
+                                    <button type="button" class="symptom-chip" data-sym="spots brown blight">🟤 Brown / Black Spots</button>
+                                    <button type="button" class="symptom-chip" data-sym="yellowing curling aphids">🟡 Yellow / Curled Leaves</button>
+                                    <button type="button" class="symptom-chip" data-sym="white powdery mildew">⚪ White Powdery Coating</button>
+                                    <button type="button" class="symptom-chip" data-sym="wilting rot drooping">🥀 Wilting / Stem Rot</button>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary full-width">Analyze Pest & Disease</button>
+                            </div>
+                        </form>
+                        <canvas id="pest-analysis-canvas" width="96" height="96" style="display:none;"></canvas>
+                    </div>
+                    <div class="glass-card adv-result-card" id="pest-result">
+                        <div class="adv-empty-state"><span>🐛</span><p>Upload a leaf photo or tap observed symptoms to identify likely pests/diseases and get organic & chemical treatment doses.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 8. Crop Comparison -->
+            <div class="adv-panel" id="adv-panel-compare">
+                <div class="glass-card" style="padding: 28px; margin-bottom: 24px;">
+                    <div class="form-header"><h2>🌿 Side-by-Side 3-Crop Comparison</h2></div>
+                    <div class="compare-selectors">
+                        <div class="form-group"><label for="cmp-crop-1">Crop #1</label><div class="input-wrapper"><select id="cmp-crop-1" class="adv-select"></select></div></div>
+                        <div class="form-group"><label for="cmp-crop-2">Crop #2</label><div class="input-wrapper"><select id="cmp-crop-2" class="adv-select"></select></div></div>
+                        <div class="form-group"><label for="cmp-crop-3">Crop #3</label><div class="input-wrapper"><select id="cmp-crop-3" class="adv-select"></select></div></div>
+                        <button type="button" class="btn btn-primary" id="btn-cmp-run" style="align-self: end;">Compare Crops</button>
+                    </div>
+                </div>
+                <div id="cmp-result"></div>
+            </div>
+
+            <!-- 9. Smart Alerts -->
+            <div class="adv-panel" id="adv-panel-alerts">
+                <div class="glass-card" style="padding: 28px; margin-bottom: 24px;">
+                    <div class="form-header">
+                        <div>
+                            <h2>🔔 Smart Weather, Disease & Care Alerts</h2>
+                            <p style="color: var(--gray-400); font-size: 0.9rem;">Live alerts generated from weather conditions, crop calendar deadlines & soil fertility.</p>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-alerts-refresh">🔄 Refresh Alerts</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-alerts-notify">🔔 Enable Device Alerts</button>
+                        </div>
+                    </div>
+                    <form id="alert-custom-form" class="adv-inline-search" style="margin-top: 12px;">
+                        <div class="input-wrapper" style="flex:1;"><input type="text" id="alert-custom-title" placeholder="Add reminder (e.g. Top-dress Urea on Maize Plot)"></div>
+                        <div class="input-wrapper" style="width: 170px;">
+                            <select id="alert-custom-cat" class="adv-select">
+                                <option value="fertilizer">🌾 Fertilizer</option>
+                                <option value="irrigation">💧 Irrigation</option>
+                                <option value="disease">🐛 Crop Disease</option>
+                                <option value="rain">🌧️ Weather / Rain</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-outline">Add Alert</button>
+                    </form>
+                </div>
+                <div id="alerts-list" class="alerts-list"></div>
+            </div>
+        </div>
+    </section>
+
     <!-- ═══════════════════ CROP INFO PAGE ═══════════════════ -->
     <section class="page" id="page-crops">
         <div class="container">
@@ -370,12 +767,26 @@
     <section class="page" id="page-history">
         <div class="container">
             <div class="page-header">
-                <h1 class="page-title">Prediction <span class="gradient-text">History</span></h1>
-                <p class="page-desc">View your past crop recommendations and input parameters.</p>
+                <h1 class="page-title">Farming <span class="gradient-text">History & Records</span></h1>
+                <p class="page-desc">Track all crop predictions, fertilizer prescriptions, irrigation logs, profit estimates & pest scans.</p>
             </div>
 
-            <div class="history-controls">
-                <button class="btn btn-outline btn-sm" id="btn-clear-history">Clear History</button>
+            <div class="history-kpi-row" id="history-kpi-row">
+                <div class="glass-card kpi-mini"><span class="kpi-label">Predictions</span><strong id="kpi-preds">0</strong></div>
+                <div class="glass-card kpi-mini"><span class="kpi-label">Farm Logs</span><strong id="kpi-logs">0</strong></div>
+                <div class="glass-card kpi-mini"><span class="kpi-label">Top Crop</span><strong id="kpi-top-crop">—</strong></div>
+                <div class="glass-card kpi-mini"><span class="kpi-label">Avg Confidence</span><strong id="kpi-avg-conf">—</strong></div>
+            </div>
+
+            <div class="history-controls" style="justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                <div style="display:flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="filter-btn active" id="hist-tab-preds">🌱 Crop Predictions</button>
+                    <button type="button" class="filter-btn" id="hist-tab-records">📒 Farm Tools Records</button>
+                </div>
+                <div style="display:flex; gap: 8px;">
+                    <button class="btn btn-outline btn-sm" id="btn-export-history">📥 Export CSV</button>
+                    <button class="btn btn-outline btn-sm" id="btn-clear-history">Clear History</button>
+                </div>
             </div>
 
             <div class="history-table-wrapper glass-card" id="history-wrapper">
@@ -399,6 +810,25 @@
                         </tr>
                     </thead>
                     <tbody id="history-tbody"></tbody>
+                </table>
+            </div>
+
+            <div class="history-table-wrapper glass-card" id="farm-records-wrapper" style="display:none;">
+                <div class="history-empty" id="farm-records-empty">
+                    <div class="empty-icon">📒</div>
+                    <p>No saved tool logs yet. Save records from <strong>Fertilizer, Irrigation, Profit, or Pest Scan</strong>!</p>
+                </div>
+                <table class="history-table" id="farm-records-table" style="display:none;">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Tool</th>
+                            <th>Crop</th>
+                            <th>Title</th>
+                            <th>Summary</th>
+                        </tr>
+                    </thead>
+                    <tbody id="farm-records-tbody"></tbody>
                 </table>
             </div>
         </div>
@@ -458,78 +888,153 @@
 
     <!-- ═══════════════════ LOGIN PAGE ═══════════════════ -->
     <section class="page" id="page-login">
-        <div class="container auth-page-shell">
-            <div class="modal-card glass-card" style="width: 100%; max-width: 400px; position: relative;">
+        <div class="auth-split-layout">
 
-            <div class="auth-brand-header">
-                <span class="auth-brand-logo" aria-hidden="true">🌱</span>
-                <div>
-                    <strong>CropAI</strong>
-                    <span>Smart farming decisions</span>
+            <!-- ── Left Panel: Branding ── -->
+            <div class="auth-left-panel">
+                <div class="auth-left-inner">
+                    <div class="auth-logo-wrap">
+                        <div class="auth-logo-icon">🌱</div>
+                        <div>
+                            <div class="auth-logo-name">CropAI</div>
+                            <div class="auth-logo-tagline">Smart Farming Decisions</div>
+                        </div>
+                    </div>
+
+                    <h2 class="auth-left-title">Grow smarter.<br><span class="gradient-text">Harvest better.</span></h2>
+                    <p class="auth-left-desc">Join thousands of farmers using AI-powered insights to maximize their harvest with precision soil and weather analysis.</p>
+
+                    <div class="auth-features-list">
+                        <div class="auth-feature-item">
+                            <span class="auth-feature-icon">🤖</span>
+                            <span>AI-powered crop recommendations</span>
+                        </div>
+                        <div class="auth-feature-item">
+                            <span class="auth-feature-icon">🌤️</span>
+                            <span>Live weather & soil intelligence</span>
+                        </div>
+                        <div class="auth-feature-item">
+                            <span class="auth-feature-icon">📊</span>
+                            <span>Prediction history & analytics</span>
+                        </div>
+                        <div class="auth-feature-item">
+                            <span class="auth-feature-icon">🔒</span>
+                            <span>Secure account — no email needed</span>
+                        </div>
+                    </div>
+
+                    <div class="auth-floating-crops" aria-hidden="true">
+                        <span class="afc afc-1">🌾</span>
+                        <span class="afc afc-2">🌽</span>
+                        <span class="afc afc-3">🍅</span>
+                        <span class="afc afc-4">☕</span>
+                        <span class="afc afc-5">🥔</span>
+                        <span class="afc afc-6">🍌</span>
+                    </div>
                 </div>
             </div>
 
-            <div class="auth-tabs">
-                <button class="auth-tab active" id="tab-login" data-tab="login">Login</button>
-                <button class="auth-tab" id="tab-register" data-tab="register">Create Account</button>
+            <!-- ── Right Panel: Auth Form ── -->
+            <div class="auth-right-panel">
+                <div class="auth-card glass-card">
+
+                    <div class="auth-tabs">
+                        <button class="auth-tab active" id="tab-login" data-tab="login">Sign In</button>
+                        <button class="auth-tab" id="tab-register" data-tab="register">Create Account</button>
+                    </div>
+
+                    <!-- Login Form -->
+                    <form id="login-form" class="auth-form active">
+                        <div class="auth-header">
+                            <h2>Welcome Back 👋</h2>
+                            <p>Enter your email and password to continue</p>
+                        </div>
+
+                        <div class="auth-field-group">
+                            <div class="form-group">
+                                <label for="login-email">Email Address</label>
+                                <div class="input-wrapper auth-input-wrapper">
+                                    <span class="auth-input-icon">✉️</span>
+                                    <input type="email" id="login-email" name="email" placeholder="your@email.com" autocomplete="email" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="login-password">
+                                    Password
+                                    <button type="button" class="auth-toggle-pw" id="btn-toggle-login-pw" aria-label="Toggle password visibility" tabindex="-1">👁️</button>
+                                </label>
+                                <div class="input-wrapper auth-input-wrapper">
+                                    <span class="auth-input-icon">🔑</span>
+                                    <input type="password" id="login-password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="auth-error" id="login-error" style="display: none;"></div>
+
+                        <button type="submit" class="btn btn-primary full-width auth-submit-btn" id="btn-login-submit">
+                            <span class="btn-text">Sign In</span>
+                            <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
+                        </button>
+
+                        <button type="button" class="btn btn-secondary full-width" id="btn-quick-guest" style="margin-top: 12px; border: 1px solid rgba(34,197,94,0.4); background: rgba(34,197,94,0.1); color: #86efac; font-weight: 600;">
+                            🌾 Continue as Farmer (Instant Access)
+                        </button>
+
+                        <p class="auth-switch-text" style="margin-top: 14px;">Don't have an account? <button type="button" class="auth-link-btn" id="btn-go-register">Create one</button></p>
+                    </form>
+
+                    <!-- Register Form -->
+                    <form id="register-form" class="auth-form">
+                        <div class="auth-header">
+                            <h2>Create Account 🌱</h2>
+                            <p>Enter your email and choose a password — no confirmation email required!</p>
+                        </div>
+
+                        <div class="auth-field-group">
+                            <div class="form-group">
+                                <label for="reg-email">Email Address</label>
+                                <div class="input-wrapper auth-input-wrapper">
+                                    <span class="auth-input-icon">✉️</span>
+                                    <input type="email" id="reg-email" name="email" placeholder="your@email.com" autocomplete="email" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="reg-password">
+                                    Password <span class="auth-hint">(min. 6 characters)</span>
+                                    <button type="button" class="auth-toggle-pw" id="btn-toggle-reg-pw" aria-label="Toggle password visibility" tabindex="-1">👁️</button>
+                                </label>
+                                <div class="input-wrapper auth-input-wrapper">
+                                    <span class="auth-input-icon">🔒</span>
+                                    <input type="password" id="reg-password" name="password" placeholder="Choose a strong password" minlength="6" autocomplete="new-password" required>
+                                </div>
+                                <div class="pw-strength-bar" id="pw-strength-bar">
+                                    <div class="pw-strength-fill" id="pw-strength-fill"></div>
+                                </div>
+                                <span class="pw-strength-label" id="pw-strength-label"></span>
+                            </div>
+                            <div class="form-group">
+                                <label for="reg-confirm-password">Confirm Password</label>
+                                <div class="input-wrapper auth-input-wrapper">
+                                    <span class="auth-input-icon">🔒</span>
+                                    <input type="password" id="reg-confirm-password" placeholder="Re-enter your password" autocomplete="new-password" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="auth-error" id="reg-error" style="display: none;"></div>
+
+                        <button type="submit" class="btn btn-primary full-width auth-submit-btn" id="btn-register-submit">
+                            <span class="btn-text">Create Account</span>
+                            <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
+                        </button>
+
+                        <p class="auth-switch-text">Already have an account? <button type="button" class="auth-link-btn" id="btn-go-login">Sign in</button></p>
+                    </form>
+
+                </div>
             </div>
 
-            <!-- Login Form -->
-            <form id="login-form" class="auth-form active">
-                <div class="auth-header">
-                    <h2>Welcome Back</h2>
-                    <p>Enter your credentials to log in to your account</p>
-                </div>
-                <div class="form-group">
-                    <label for="login-email">Email Address</label>
-                    <div class="input-wrapper">
-                        <input type="email" id="login-email" name="email" placeholder="e.g. farmer@example.com" required>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="login-password">Password</label>
-                    <div class="input-wrapper">
-                        <input type="password" id="login-password" name="password" placeholder="Enter your password" required>
-                    </div>
-                </div>
-                <div class="auth-error" id="login-error" style="display: none;"></div>
-                <button type="submit" class="btn btn-primary full-width" id="btn-login-submit">
-                    <span class="btn-text">Log In</span>
-                    <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
-                </button>
-            </form>
-
-            <!-- Register Form -->
-            <form id="register-form" class="auth-form">
-                <div class="auth-header">
-                    <h2>Create Account</h2>
-                    <p>Register with your name and password to get started</p>
-                </div>
-                <div class="form-group">
-                    <label for="reg-email">Email Address</label>
-                    <div class="input-wrapper">
-                        <input type="email" id="reg-email" name="email" placeholder="e.g. farmer@example.com" required>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="reg-password">Password</label>
-                    <div class="input-wrapper">
-                        <input type="password" id="reg-password" name="password" placeholder="Choose a password (min 6 chars)" minlength="6" required>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="reg-confirm-password">Confirm Password</label>
-                    <div class="input-wrapper">
-                        <input type="password" id="reg-confirm-password" placeholder="Re-enter password" required>
-                    </div>
-                </div>
-                <div class="auth-error" id="reg-error" style="display: none;"></div>
-                <button type="submit" class="btn btn-primary full-width" id="btn-register-submit">
-                    <span class="btn-text">Create Account</span>
-                    <div class="btn-loader" style="display:none;"><div class="spinner"></div></div>
-                </button>
-            </form>
-        </div>
         </div>
     </section>
 
@@ -543,9 +1048,10 @@
             </div>
             <div class="server-config-modal-body">
                 <div class="server-info-box" id="server-live-info">
-                    <strong>Status:</strong> <span id="server-live-status-text">Checking...</span><br>
-                    <strong>Database:</strong> <span id="server-live-db-text">Supabase PostgreSQL</span><br>
-                    <strong>Active URL:</strong> <code id="server-live-active-url">http://127.0.0.1:8000</code>
+                    <strong>AI Engine:</strong> <span style="color:#22c55e;font-weight:600;">● Active · On-Device Random Forest</span><br>
+                    <strong>Cloud Backend:</strong> <span id="server-live-status-text">Connected</span><br>
+                    <strong>Database:</strong> <span id="server-live-db-text">Supabase Cloud</span><br>
+                    <strong>Active URL:</strong> <code id="server-live-active-url">Local & Cloud</code>
                 </div>
                 <div class="form-group">
                     <label for="server-url-input">Custom Backend URL (optional)</label>
@@ -568,6 +1074,7 @@
     <div class="toast-container" id="toast-container"></div>
 
     <script src="supabase.js"></script>
+    <script src="crop_ai_engine.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

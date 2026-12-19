@@ -1,31 +1,41 @@
 package com.cropai.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import java.io.File;
+import java.io.InputStream;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.core.splashscreen.SplashScreen;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 /**
  * MainActivity — hosts the CropAI web frontend inside a full-screen WebView.
@@ -40,10 +50,13 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private SwipeRefreshLayout swipeRefresh;
     private LinearLayout errorLayout;
     private String backendUrl;
     private boolean isLoaded = false;
+    private ValueCallback<Uri[]> filePathCallback;
+    private Uri cameraPhotoUri;
+    private ActivityResultLauncher<Intent> fileChooserLauncher;
+    private ActivityResultLauncher<String[]> locationPermLauncher;
 
     @Override
     @SuppressLint("SetJavaScriptEnabled")
@@ -65,12 +78,11 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.webview);
-        swipeRefresh = findViewById(R.id.swipe_refresh);
         errorLayout = findViewById(R.id.error_layout);
         Button retryBtn = findViewById(R.id.btn_retry);
 
         // Read backend URL from manifest meta-data
-        backendUrl = "https://cropai-backend.onrender.com"; // default for production
+        backendUrl = "https://cropai-smart.netlify.app"; // default for production
         try {
             ApplicationInfo appInfo = getPackageManager()
                 .getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA);
@@ -81,6 +93,44 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         } catch (PackageManager.NameNotFoundException ignored) { }
+
+        // Register file chooser & runtime location permission launchers
+        fileChooserLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (filePathCallback == null) return;
+                Uri[] results = null;
+                if (result.getResultCode() == RESULT_OK) {
+                    Intent data = result.getData();
+                    if (data != null && data.getData() != null) {
+                        results = new Uri[] { data.getData() };
+                    } else if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int count = data.getClipData().getItemCount();
+                        results = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            results[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (cameraPhotoUri != null) {
+                        results = new Uri[] { cameraPhotoUri };
+                    }
+                }
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+                cameraPhotoUri = null;
+            }
+        );
+
+        locationPermLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(),
+            perms -> { }
+        );
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            locationPermLauncher.launch(new String[] {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
 
         // ── Configure WebView ──
         if (0 != (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)) {
@@ -112,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 // Keep navigation within the app
-                if (url.startsWith("file://") || url.startsWith(backendUrl)) {
+                if (url.startsWith("https://cropai.local/") || url.startsWith("file://") || url.startsWith(backendUrl)) {
                     return false;
                 }
                 // Open external links in the browser
@@ -122,7 +172,6 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                swipeRefresh.setRefreshing(true);
                 // Pre-inject backend URL early
                 String earlyInject = "window.__CROPAI_BACKEND = '" + backendUrl + "';";
                 view.evaluateJavascript(earlyInject, null);
@@ -131,7 +180,6 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                swipeRefresh.setRefreshing(false);
                 isLoaded = true;
                 showWebView();
 
@@ -147,34 +195,104 @@ public class MainActivity extends AppCompatActivity {
                                         WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 // Only show error for main frame failures (ignore missing favicons, etc.)
-                if (request.isForMainFrame() && request.getUrl().toString().startsWith("file:///android_asset")) {
+                if (request.isForMainFrame() && (request.getUrl().toString().startsWith("file:///android_asset") || request.getUrl().toString().startsWith("https://cropai.local/"))) {
                     showError();
                 }
             }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                if (url.startsWith("https://cropai.local/")) {
+                    String path = url.substring("https://cropai.local/".length());
+                    if (path.isEmpty() || path.equals("/")) path = "index.html";
+                    // strip query params or hash if any
+                    int qIdx = path.indexOf('?');
+                    if (qIdx != -1) path = path.substring(0, qIdx);
+                    int hIdx = path.indexOf('#');
+                    if (hIdx != -1) path = path.substring(0, hIdx);
+                    
+                    try {
+                        InputStream is = getAssets().open("www/" + path);
+                        String mime = "text/html";
+                        if (path.endsWith(".css")) mime = "text/css";
+                        else if (path.endsWith(".js")) mime = "application/javascript";
+                        else if (path.endsWith(".png")) mime = "image/png";
+                        else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) mime = "image/jpeg";
+                        else if (path.endsWith(".svg")) mime = "image/svg+xml";
+                        
+                        return new WebResourceResponse(mime, "UTF-8", is);
+                    } catch (Exception e) {
+                        return null;
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
         });
 
-        // WebChromeClient — handle geolocation permissions
+        // WebChromeClient — handle geolocation & file/image chooser (Pest Scan + CSV)
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin,
                     GeolocationPermissions.Callback callback) {
                 callback.invoke(origin, true, false);
             }
-        });
 
-        // Pull-to-refresh reloads the page
-        swipeRefresh.setColorSchemeColors(
-            Color.parseColor("#38B56B"),
-            Color.parseColor("#2E7D32")
-        );
-        swipeRefresh.setProgressBackgroundColorSchemeColor(Color.parseColor("#0E2A1A"));
-        swipeRefresh.setOnRefreshListener(() -> {
-            if (isLoaded) {
-                webView.reload();
-            } else {
-                loadApp();
+            @Override
+            public boolean onShowFileChooser(WebView webView,
+                    ValueCallback<Uri[]> filePathCallbackParam,
+                    FileChooserParams fileChooserParams) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = filePathCallbackParam;
+
+                String[] acceptTypes = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : new String[0];
+                boolean wantsImage = false;
+                for (String t : acceptTypes) {
+                    if (t != null && t.contains("image")) { wantsImage = true; break; }
+                }
+
+                Intent contentIntent = new Intent(Intent.ACTION_GET_CONTENT);
+                contentIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                contentIntent.setType(wantsImage ? "image/*" : "*/*");
+
+                Intent chooserIntent = Intent.createChooser(contentIntent,
+                    wantsImage ? "Select or Capture Leaf Photo" : "Choose File");
+
+                if (wantsImage) {
+                    try {
+                        File photoFile = File.createTempFile("pest_leaf_", ".jpg", getCacheDir());
+                        cameraPhotoUri = FileProvider.getUriForFile(
+                            MainActivity.this,
+                            getPackageName() + ".fileprovider",
+                            photoFile
+                        );
+                        Intent captureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        captureIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraPhotoUri);
+                        captureIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { captureIntent });
+                    } catch (Exception ignored) {
+                        cameraPhotoUri = null;
+                    }
+                }
+
+                try {
+                    fileChooserLauncher.launch(chooserIntent);
+                    return true;
+                } catch (Exception e) {
+                    if (filePathCallback != null) {
+                        filePathCallback.onReceiveValue(null);
+                        filePathCallback = null;
+                    }
+                    return false;
+                }
             }
         });
+
+        // Disable WebView over-scroll glow/bounce effect (prevents "refreshing" appearance when scrolling up)
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(true);
 
         // Retry button on error screen
         retryBtn.setOnClickListener(v -> loadApp());
@@ -203,7 +321,7 @@ public class MainActivity extends AppCompatActivity {
      */
     private void loadApp() {
         showWebView();
-        webView.loadUrl("file:///android_asset/www/index.html");
+        webView.loadUrl("https://cropai.local/index.html");
     }
 
     private void showWebView() {
@@ -214,7 +332,6 @@ public class MainActivity extends AppCompatActivity {
     private void showError() {
         webView.setVisibility(View.GONE);
         errorLayout.setVisibility(View.VISIBLE);
-        swipeRefresh.setRefreshing(false);
     }
 
     @SuppressWarnings("deprecation")
